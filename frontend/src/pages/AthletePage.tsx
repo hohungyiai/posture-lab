@@ -6,6 +6,7 @@ import { ConsentStatus, ScopeList } from "../components/ConsentStatus";
 import { NoticePanel } from "../components/NoticePanel";
 import { Problem } from "../components/Notice";
 import { SessionFormPanel } from "../components/SessionFormPanel";
+import { AIM_LABEL } from "../labels";
 import { useLoad } from "../useLoad";
 
 export function AthletePage() {
@@ -72,7 +73,7 @@ export function AthletePage() {
                 </Link>
                 <span className="muted">
                   {" "}
-                  · aim {s.stated_aim}
+                  · aim {AIM_LABEL[s.stated_aim]}
                   {s.level_reason ? `. ${s.level_reason}` : ""}
                 </span>
               </li>

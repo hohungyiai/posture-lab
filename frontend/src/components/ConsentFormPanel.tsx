@@ -64,7 +64,7 @@ export function ConsentFormPanel({
       </fieldset>
 
       <fieldset>
-        <legend>What the athlete agreed to (tick each one separately)</legend>
+        <legend>What you are asserting the athlete agreed to (tick each one separately)</legend>
         {form.data.scopes.map(({ key, label }) => (
           <label key={key} className="choice">
             <input

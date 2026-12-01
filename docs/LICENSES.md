@@ -40,11 +40,11 @@ Same rule as above: direct dependencies only; the full tree is in `frontend/pack
 |---|---|---|---|---|---|
 | react | 18.3.1 | MIT | npm | Area B PR 2 | UI |
 | react-dom | 18.3.1 | MIT | npm | Area B PR 2 | UI |
-| react-router-dom | 6.28.0 | MIT | npm | Area B PR 2 | Screens and the withdrawal page route |
-| vite | 5.4.11 (dev) | MIT | npm | Area B PR 2 | Dev server and build |
+| react-router-dom | 6.30.6 | MIT | npm | Area B PR 2 | Screens and the withdrawal page route |
+| vite | 5.4.21 (dev) | MIT | npm | Area B PR 2 | Dev server and build |
 | @vitejs/plugin-react | 4.3.4 (dev) | MIT | npm | Area B PR 2 | |
 | typescript | 5.6.3 (dev) | Apache-2.0 | npm | Area B PR 2 | |
-| vitest | 2.1.8 (dev) | MIT | npm | Area B PR 2 | Screen tests |
+| vitest | 2.1.9 (dev) | MIT | npm | Area B PR 2 | Screen tests |
 | jsdom | 25.0.1 (dev) | MIT | npm | Area B PR 2 | Test DOM |
 | @testing-library/react | 16.1.0 (dev) | MIT | npm | Area B PR 2 | |
 | @testing-library/user-event | 14.5.2 (dev) | MIT | npm | Area B PR 2 | |

@@ -2,18 +2,7 @@ import { useState } from "react";
 import { api, type SessionOptions, type SessionRecord } from "../api";
 import { messageOf, useLoad } from "../useLoad";
 import { Problem } from "./Notice";
-
-const DATE_SOURCE_LABEL: Record<SessionRecord["date_source"], string> = {
-  entered: "I know the date",
-  file_metadata: "Taken from the video file",
-  unknown: "Unknown",
-};
-
-const AIM_LABEL: Record<SessionRecord["stated_aim"], string> = {
-  basic: "Basic",
-  enhanced: "Enhanced",
-  research: "Research",
-};
+import { AIM_LABEL, DATE_SOURCE_LABEL } from "../labels";
 
 export function SessionFormPanel({ participantId, onCreated }: { participantId: string; onCreated: (s: SessionRecord) => void }) {
   const opts = useLoad<SessionOptions>(() => api.sessionOptions(), []);
