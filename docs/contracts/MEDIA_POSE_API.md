@@ -166,7 +166,12 @@ Rules:
 }
 ```
 
-- `frames_done` counts frames actually processed (7.1). If the total is not known in advance, `frames_total` is `"unknown"` and the screen shows a count, not a bar.
+- `POST /recordings/{id}/process` returns 202 with the new run. It is refused with 409 and a plain message when: intake has not run (`intake_needed`), the level reached is not Basic, for example no person or a subject still to pick (`not_reviewable`), or a run is already queued or running (`already_processing`).
+- `state` is `queued`, `running`, `complete`, `failed` or `cancelled` (withdrawal). A run left `running` when the server stopped is marked `failed` with a reason at the next start; queued runs resume.
+- `pose_file_available` is true only for a `complete` run. `GET /pose-runs/{id}/pose` otherwise returns 409 `pose_file_not_available` with the run's failure reason.
+- The model is always asked for up to 4 people per frame, so `people_detected` is the real count on every frame. It is a count only; other people's landmarks are never stored.
+- The subject is followed outwards (forwards and backwards) from a seed: the frame and box the coach picked on, or, with no pick, the first frame with exactly one person. On each frame the nearest person is taken only if their box centre moved no more than `max_jump_per_frame` (0.12 of the frame, an engineering default recorded in `provenance.parameters`). Otherwise the frame reads `subject_detected: "no"`, every region `unavailable`, and `failure_reason` says the person being followed was not found near their last position. Another person is never taken in their place, even when they are the only one in view.
+- - `frames_done` counts frames actually processed (7.1). If the total is not known in advance, `frames_total` is `"unknown"` and the screen shows a count, not a bar.
 - A failed run never hides the original or earlier runs (7.2). A failed estimated 3D stage leaves 2D available (7.3).
 
 ## 4. Status vocabulary used across both areas
