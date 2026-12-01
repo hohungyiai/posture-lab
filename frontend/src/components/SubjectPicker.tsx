@@ -41,7 +41,8 @@ export function SubjectPicker({ recording, onChosen }: { recording: RecordingVie
       <p>
         More than one person was found. Choose the athlete on a frame. Until you do, this recording cannot be reviewed.
       </p>
-      {(people?.scope_note ?? recording.intake.scope_note) && <Info>{people?.scope_note ?? recording.intake.scope_note}</Info>}
+      {/* The recording's own scope note is shown on its card; only add a different one here. */}
+      {people?.scope_note && people.scope_note !== recording.intake.scope_note && <Info>{people.scope_note}</Info>}
 
       <div className="frame-nav">
         <button type="button" onClick={() => setFrame(Math.max(0, frame - 10))} disabled={frame === 0}>

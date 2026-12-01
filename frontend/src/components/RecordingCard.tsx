@@ -153,7 +153,16 @@ export function RecordingCard({ recording, onChange }: { recording: RecordingVie
             <p className="hint" data-testid="cutoff-label">
               Each setting here is an engineering default chosen to make the software work, not a validated threshold.
             </p>
-            <pre className="settings">{JSON.stringify(q.cut_offs, null, 2)}</pre>
+            <dl className="facts settings" data-testid="settings">
+              {Object.entries(q.cut_offs)
+                .filter(([k]) => k !== "engineering_default" && k !== "validated_threshold")
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k.replace(/_/g, " ")}</dt>
+                    <dd>{show(v)}</dd>
+                  </div>
+                ))}
+            </dl>
           </details>
         )}
         {missing.length > 0 && (
@@ -166,6 +175,13 @@ export function RecordingCard({ recording, onChange }: { recording: RecordingVie
         </button>
         <Problem>{problem}</Problem>
       </section>
+
+      {/* Kept visible after a pick: the recording still has more than one person in it. */}
+      {r.intake.scope_note && (
+        <Info>
+          <span data-testid="scope-note">{r.intake.scope_note}</span>
+        </Info>
+      )}
 
       {r.intake.subject_choice_needed ? (
         <SubjectPicker recording={r} onChosen={onChange} />

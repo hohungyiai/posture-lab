@@ -130,6 +130,7 @@ describe("Recording facts and evidence check (4.3, 6.1 to 6.4)", () => {
     expect(within(card).getByText("3 of 30 frames checked")).toBeInTheDocument();
     expect(within(card).getByTestId("cutoff-label")).toHaveTextContent("engineering default");
     expect(within(card).getByTestId("cutoff-label")).toHaveTextContent("not a validated threshold");
+    expect(within(card).getByTestId("settings")).toHaveTextContent("sample count30");
     expect(card.textContent).not.toMatch(/\d\s?%/);
     expect(card.textContent).not.toMatch(/\b(pass|fail(ed)?|score|grade)\b/i);
   });
@@ -178,6 +179,9 @@ describe("Subject choice (5.2, 5.4)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Person 2 is the athlete" }));
     expect(calls.find((c) => c.method === "POST" && c.path === "/recordings/rec_1/subject")?.body).toEqual({ frame_index: 10, person_index: 1 });
     expect(await screen.findByText(/Athlete chosen by coach on frame 10/)).toBeInTheDocument();
+    // The model-scope note stays on the card after the pick (licence record in #2).
+    expect(screen.getByTestId("scope-note")).toHaveTextContent("outside its intended use");
+    expect(screen.queryByRole("button", { name: /is the athlete/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("level")).toHaveTextContent("Basic");
   });
 });
