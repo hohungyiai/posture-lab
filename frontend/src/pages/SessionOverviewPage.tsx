@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, media, pose, review, type Observation, type PoseRun, type RecordingView } from "../api";
+import { ApiProblem, api, media, pose, review, type Observation, type PoseRun, type RecordingView } from "../api";
+import { ExportPanel } from "../components/ExportPanel";
 import { Info, Problem } from "../components/Notice";
 import { AIM_LABEL, DATE_SOURCE_LABEL } from "../labels";
 import { whereText } from "../review/ObservationsPanel";
@@ -21,11 +22,33 @@ const RUN_STATE: Record<PoseRun["state"], string> = {
   cancelled: "Stopped",
 };
 
+/** A read that failed. Only a consent refusal is labelled Restricted; anything else is a failure. */
+interface ReadProblem {
+  restricted: boolean;
+  message: string;
+}
+
+function problemOf(e: unknown): ReadProblem {
+  return { restricted: e instanceof ApiProblem && e.code === "consent_scope_missing", message: messageOf(e) };
+}
+
+function ProblemText({ p, testId }: { p: ReadProblem; testId: string }) {
+  return p.restricted ? (
+    <span className="restricted" data-testid={testId}>
+      Restricted. {p.message}
+    </span>
+  ) : (
+    <span className="failed" data-testid={testId}>
+      Could not be read. {p.message}
+    </span>
+  );
+}
+
 interface Detail {
   runs: PoseRun[] | null;
-  runsProblem: string | null;
+  runsProblem: ReadProblem | null;
   observations: Observation[] | null;
-  observationsProblem: string | null;
+  observationsProblem: ReadProblem | null;
 }
 
 const EMPTY: Detail = { runs: null, runsProblem: null, observations: null, observationsProblem: null };
@@ -59,11 +82,11 @@ export function SessionOverviewPage() {
       pose
         .runs(id)
         .then((x) => set({ runs: x.pose_runs }))
-        .catch((e) => set({ runsProblem: messageOf(e) }));
+        .catch((e) => set({ runsProblem: problemOf(e) }));
       review
         .observations(id)
         .then((x) => set({ observations: x.observations }))
-        .catch((e) => set({ observationsProblem: messageOf(e) }));
+        .catch((e) => set({ observationsProblem: problemOf(e) }));
     }
     return () => {
       live = false;
@@ -120,7 +143,7 @@ export function SessionOverviewPage() {
               <dt>Processing</dt>
               <dd data-testid="ov-processing">
                 {d?.runsProblem ? (
-                  <span className="restricted">Restricted. {d.runsProblem}</span>
+                  <ProblemText p={d.runsProblem} testId="ov-runs-problem" />
                 ) : !d?.runs ? (
                   "Reading…"
                 ) : latest === null ? (
@@ -155,7 +178,11 @@ export function SessionOverviewPage() {
             )}
 
             <h3>Observations</h3>
-            {d?.observationsProblem && <p className="restricted">Restricted. {d.observationsProblem}</p>}
+            {d?.observationsProblem && (
+              <p>
+                <ProblemText p={d.observationsProblem} testId="ov-obs-problem" />
+              </p>
+            )}
             {d?.observations && d.observations.length === 0 && <p>None saved.</p>}
             {d?.observations && d.observations.length > 0 && (
               <ul className="obs-list" data-testid="ov-observations">
@@ -203,6 +230,8 @@ export function SessionOverviewPage() {
           </article>
         );
       })}
+
+      <ExportPanel sessionId={s.id} participantId={s.participant_id} />
 
       {chosen.length > 0 && (
         <div className="sticky-bar">

@@ -300,3 +300,7 @@ router.include_router(_review_router)
 from backend.records.comparisons import router as _comparisons_router  # noqa: E402
 
 router.include_router(_comparisons_router)
+
+from backend.records.export import router as _export_router  # noqa: E402
+
+router.include_router(_export_router)

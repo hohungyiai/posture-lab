@@ -44,3 +44,34 @@ def test_observation_through_area_a_tables(client, db, tmp_path):
     assert r.json()["detail"]["code"] == "pose_file_not_available"
     r = client.post("/api/observations", json={"pose_run_id": "missing", "frame_start": 1})
     assert r.status_code == 404
+
+
+def test_export_through_area_a_tables(client, db, tmp_path):
+    import io
+    import json
+    import zipfile
+
+    from backend.media.models import Recording
+    from backend.pose.runs import PoseRun
+
+    pid = make_participant(client)["id"]
+    give_consent(client, pid)
+    sid = make_session(client, pid)["id"]
+    original = tmp_path / "b.mp4"
+    original.write_bytes(b"x")
+    pose_path = tmp_path / "run_b.json"
+    shutil.copy(EXAMPLE, pose_path)
+    db.add(Recording(id="rec_b", session_id=sid, original_filename="b.mp4", original_path=str(original),
+                     original_sha256="1" * 64, original_size_bytes=1, media_metadata={"codec": "unknown"}, created_by="t"))
+    db.add(PoseRun(id="run_b", recording_id="rec_b", state="complete", pose_path=str(pose_path), created_by="t"))
+    db.add(PoseRun(id="run_f", recording_id="rec_b", state="failed", failure_reason="Stopped.", created_by="t"))
+    db.commit()
+
+    r = client.post(f"/api/sessions/{sid}/export", json={})
+    assert r.status_code == 200, r.text
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    rec = json.loads(z.read("session_record.json"))
+    assert "pose/run_b.json" in z.namelist()
+    runs = {x["pose_run_id"]: x for x in rec["recordings"][0]["pose_runs"]}
+    assert runs["run_f"]["pose_file"] is None and runs["run_f"]["failure_reason"] == "Stopped."
+    assert rec["recordings"][0]["original"]["sha256"] == "1" * 64

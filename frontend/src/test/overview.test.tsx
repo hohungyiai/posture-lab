@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import EXAMPLE_FILE from "../../../fixtures/examples/pose_run.example.json";
-import { fakeApi } from "./fakeApi";
+import { fakeApi, participant } from "./fakeApi";
 
 const EXAMPLE = EXAMPLE_FILE as any;
 afterEach(() => vi.unstubAllGlobals());
@@ -51,11 +51,17 @@ function observation(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
+const OVERVIEW_BASE = {
+  "GET /participants/p1": participant(),
+  "GET /sessions/s1/exports": { exports: [] },
+};
+
 const NOTE = "Each file is reviewed on its own. Relationships between files are unknown.";
 
 describe("Session overview (stage 11)", () => {
   it("lists every recording with level, processing, failures and observations, and no score (11.1 to 11.4)", async () => {
     fakeApi({
+      ...OVERVIEW_BASE,
       "GET /sessions/s1": SESSION,
       "GET /sessions/s1/recordings": {
         recordings: [
@@ -105,8 +111,27 @@ describe("Session overview (stage 11)", () => {
     expect(page.match(/.{20}(%|score|grade|rank).{20}/i)?.[0] ?? null).toBeNull();
   });
 
+  it("labels only a consent refusal as Restricted; other failures say they could not be read", async () => {
+    fakeApi({
+      ...OVERVIEW_BASE,
+      "GET /sessions/s1": SESSION,
+      "GET /sessions/s1/recordings": { recordings: [recording("rec_1")], note: NOTE },
+      "GET /recordings/rec_1/pose-runs": { status: 500, json: { detail: { code: "internal", message: "The server could not read the runs." } } },
+      "GET /recordings/rec_1/observations": {
+        status: 403,
+        json: { detail: { code: "consent_scope_missing", missing_scope: "record", reason: "scope_not_covered", message: 'Blocked: "record" is not covered.' } },
+      },
+    });
+    renderAt("/sessions/s1/overview");
+    const runs = await screen.findByTestId("ov-runs-problem");
+    expect(runs).toHaveTextContent("Could not be read. The server could not read the runs.");
+    expect(runs).not.toHaveTextContent("Restricted");
+    expect(await screen.findByTestId("ov-obs-problem")).toHaveTextContent('Restricted. Blocked: "record" is not covered.');
+  });
+
   it("places two chosen observations side by side", async () => {
     fakeApi({
+      ...OVERVIEW_BASE,
       "GET /sessions/s1": SESSION,
       "GET /sessions/s1/recordings": { recordings: [recording("rec_1")], note: NOTE },
       "GET /recordings/rec_1/pose-runs": { pose_runs: [run("run_1")] },
@@ -203,5 +228,78 @@ describe("Comparison (stage 10)", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(1);
     await userEvent.click(within(list).getByRole("button", { name: /Frame 3/ }));
     expect(await screen.findByTestId("comparability")).toBeInTheDocument();
+  });
+});
+
+const EXPORT_ALLOWED = participant({
+  permissions: {
+    record: { allowed: true, message: null },
+    process: { allowed: true, message: null },
+    retain: { allowed: true, message: null },
+    export: { allowed: true, message: null },
+  },
+});
+
+describe("Export (stage 12)", () => {
+  function routes(extra: Record<string, unknown> = {}) {
+    return {
+      "GET /sessions/s1": SESSION,
+      "GET /sessions/s1/recordings": { recordings: [], note: NOTE },
+      "GET /sessions/s1/exports": { exports: [] },
+      ...extra,
+    };
+  }
+
+  it("is blocked, naming the export scope, when consent does not cover it (12.2)", async () => {
+    fakeApi(routes({ "GET /participants/p1": participant() }));
+    renderAt("/sessions/s1/overview");
+    expect(await screen.findByTestId("export-blocked")).toHaveTextContent('"export" is not covered');
+    expect(screen.getByRole("button", { name: "Export session record" })).toBeDisabled();
+  });
+
+  it("leaves original videos out unless chosen, and lists the export afterwards (12.5, 12.6)", async () => {
+    const entry = {
+      export_id: "x1", include_originals: true, record_sha256: "b".repeat(64), files: ["session_record.json"],
+      created_by: "coach-1", created_at: "2026-12-01T15:00:00Z",
+    };
+    let exported = false;
+    const { calls } = fakeApi(
+      routes({
+        "GET /participants/p1": EXPORT_ALLOWED,
+        "POST /sessions/s1/export": () => {
+          exported = true;
+          return { json: {} };
+        },
+        "GET /sessions/s1/exports": () => ({ json: { exports: exported ? [entry] : [] } }),
+      }),
+    );
+    renderAt("/sessions/s1/overview");
+    const box = await screen.findByRole("checkbox", { name: "Also include the original videos" });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    const button = screen.getByRole("button", { name: "Export session record" });
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    // jsdom cannot follow a download link, so the click on it is caught here.
+    const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await userEvent.click(button);
+    expect(await screen.findByText(/Saved as posture-lab-session.zip/)).toBeInTheDocument();
+    expect(download).toHaveBeenCalledTimes(1);
+    download.mockRestore();
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ include_originals: true });
+    expect(await screen.findByTestId("export-history")).toHaveTextContent("with original videos");
+  });
+
+  it("shows the server's reason when the export is refused", async () => {
+    fakeApi(
+      routes({
+        "GET /participants/p1": EXPORT_ALLOWED,
+        "POST /sessions/s1/export": { status: 403, json: { detail: { code: "consent_scope_missing", message: "The athlete has withdrawn." } } },
+      }),
+    );
+    renderAt("/sessions/s1/overview");
+    const button = await screen.findByRole("button", { name: "Export session record" });
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The athlete has withdrawn.");
   });
 });

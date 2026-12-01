@@ -397,3 +397,41 @@ export const compare = {
     return (await compare.observationsForParticipant(first.participant_id)).observations;
   },
 };
+
+// ---------- Area B: export (stage 12) ----------
+
+export interface ExportEntry {
+  export_id: string;
+  include_originals: boolean;
+  record_sha256: string;
+  files: string[];
+  created_by: string;
+  created_at: string;
+}
+
+/** Downloads the session record zip. Errors use the shared shape. */
+async function exportSession(sessionId: string, includeOriginals: boolean): Promise<{ blob: Blob; filename: string }> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/sessions/${sessionId}/export`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ include_originals: includeOriginals }),
+    });
+  } catch {
+    throw new ApiProblem(0, "network", FALLBACK_MESSAGE);
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const detail = data?.detail;
+    throw new ApiProblem(res.status, String(detail?.code ?? "unknown"), typeof detail?.message === "string" ? detail.message : FALLBACK_MESSAGE);
+  }
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "posture-lab-session.zip";
+  return { blob: await res.blob(), filename };
+}
+
+export const exporting = {
+  run: exportSession,
+  list: (sessionId: string) => call<{ exports: ExportEntry[] }>("GET", `/sessions/${sessionId}/exports`),
+};

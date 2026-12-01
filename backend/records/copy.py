@@ -145,3 +145,15 @@ COMPARISON_SAME_OBSERVATION = "Choose two different observations."
 COMPARISON_DIFFERENT_ATHLETES = "Both observations must belong to the same athlete."
 OBSERVATION_NOT_FOUND = "This observation was not found."
 COMPARISON_NOT_FOUND = "This comparison was not found."
+
+# Export (stage 12)
+EXPORT_HEADER = "Basic descriptive record. Not a validated measurement."
+EXPORT_ORIGINALS_NOTE = (
+    "Original videos are not included unless chosen separately, because they may show other people."
+)
+EXPORT_CONSENT_NOTE = "Consent was asserted by the coach and has not been confirmed by the athlete."
+EXPORT_CORRECTIONS_NOTE = (
+    "Points moved by the coach. A separate layer: the model's output in the pose files is unchanged."
+)
+EXPORT_3D_NOTE = "Estimated 3D from a single camera, in the model's own units. Not a measurement."
+EXPORT_NO_POSE_FILE = "This processing run has no pose file, so none is included."
