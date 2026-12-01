@@ -247,3 +247,17 @@ def test_startup_sweeps_leftover_export_zips(env, monkeypatch):
     left.write_bytes(b"from before a restart")
     create_app(create_tables=False)
     assert not left.exists()
+
+
+def test_a_failed_sweep_does_not_report_the_deletion_as_pending(client, session, monkeypatch):
+    from backend.records import export
+
+    def boom(_pid=None):
+        raise PermissionError("temp folder not writable")
+
+    monkeypatch.setattr(export, "sweep_temp_zips", boom)
+    code = client.post(
+        f"/api/participants/{session['pid']}/consent",
+        json={"adult_attested": "yes", "record": True, "process": True, "retain": True, "export": True},
+    ).json()["withdrawal_code"]
+    assert client.post("/api/withdraw", json={"code": code}).json()["deleted"] is True
