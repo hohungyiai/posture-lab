@@ -195,6 +195,27 @@ class WithdrawalLog(Base):
     )
 
 
+class WithdrawnExport(Base):
+    """An export zip that was downloaded before the athlete withdrew (W.2, owner decision 2026-12-01).
+
+    The app cannot delete a file on someone's device. It keeps this list so the
+    coach is asked to delete each copy and to confirm it. Holds no participant
+    id, pseudonym or code; the filename carries only the first 8 characters of a
+    session id that no longer exists.
+    """
+
+    __tablename__ = "withdrawn_exports"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    withdrawal_log_id: Mapped[str] = mapped_column(ForeignKey("withdrawal_log.id"), index=True)
+    filename: Mapped[str] = mapped_column(String(128))
+    exported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    exported_by: Mapped[str] = mapped_column(String(64))
+    include_originals: Mapped[bool] = mapped_column(Boolean, default=False)
+    deletion_confirmed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    deletion_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Observation(Base):
     """A frame or frame range the coach chose on one recording, with notes (spec stage 8).
 

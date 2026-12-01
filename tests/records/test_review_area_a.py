@@ -75,3 +75,53 @@ def test_export_through_area_a_tables(client, db, tmp_path):
     runs = {x["pose_run_id"]: x for x in rec["recordings"][0]["pose_runs"]}
     assert runs["run_f"]["pose_file"] is None and runs["run_f"]["failure_reason"] == "Stopped."
     assert rec["recordings"][0]["original"]["sha256"] == "1" * 64
+
+
+def test_withdrawal_leaves_nothing_of_the_athlete_in_any_table(client, db, tmp_path, monkeypatch):
+    """Owner decision 2026-12-01: withdrawal deletes all records, not only the stored recordings."""
+    import json
+
+    from sqlalchemy import inspect, text
+
+    from backend.db import Base
+    from backend.media import withdrawal as media_withdrawal
+    from backend.media.models import Recording
+    from backend.pose.runs import PoseRun
+    from backend.records import withdrawal
+
+    monkeypatch.setenv("POSTURE_LAB_DATA_DIR", str(tmp_path / "data"))
+    withdrawal.register_handler(media_withdrawal.delete_session_media)
+
+    pid = make_participant(client)["id"]
+    give_consent(client, pid)
+    sid = make_session(client, pid)["id"]
+    sid2 = make_session(client, pid)["id"]
+    original = tmp_path / "c.mp4"
+    original.write_bytes(b"x")
+    pose_path = tmp_path / "run_c.json"
+    shutil.copy(EXAMPLE, pose_path)
+    db.add(Recording(id="rec_c", session_id=sid, original_filename="c.mp4", original_path=str(original),
+                     original_sha256="2" * 64, original_size_bytes=1, media_metadata={}, created_by="t"))
+    db.add(PoseRun(id="run_c", recording_id="rec_c", state="complete", pose_path=str(pose_path), created_by="t"))
+    db.commit()
+    o1 = client.post("/api/observations", json={"pose_run_id": "run_c", "frame_start": 0, "notes": "n"}).json()
+    client.post("/api/corrections", json={"pose_run_id": "run_c", "frame_index": 1, "landmark_index": 15, "x_px": 10.0, "y_px": 10.0})
+    o2 = client.post("/api/observations", json={"pose_run_id": "run_c", "frame_start": 1}).json()
+    assert client.post("/api/comparisons", json={"observation_a": o1["observation_id"], "observation_b": o2["observation_id"]}).status_code == 201
+    assert client.post(f"/api/sessions/{sid}/export", json={}).status_code == 200
+
+    code = client.post(
+        f"/api/participants/{pid}/consent",
+        json={"adult_attested": "yes", "record": True, "process": True, "retain": True, "export": True},
+    ).json()["withdrawal_code"]
+    assert client.post("/api/withdraw", json={"code": code}).json()["deleted"] is True
+
+    ids = [pid, sid, sid2, "rec_c", "run_c", o1["observation_id"], o2["observation_id"]]
+    with db.get_bind().connect() as conn:
+        for table in inspect(conn).get_table_names():
+            for row in conn.execute(text(f'SELECT * FROM "{table}"')).mappings():
+                blob = json.dumps(dict(row), default=str)
+                for i in ids:
+                    assert i not in blob, f"{table} still holds {i}: {blob[:200]}"
+    assert not original.exists() and not pose_path.exists()
+    assert Base is not None

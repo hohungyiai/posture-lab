@@ -15,6 +15,8 @@ function renderAt(path: string) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const NO_COPIES = { withdrawals: [], message: "", confirm_note: "" };
+
 const HOME_EMPTY = {
   retention: { retention_days: null, retention_message: "No retention period is set. Choose one in settings. There is no built-in default.", flags: [] },
   participants: [],
@@ -22,13 +24,14 @@ const HOME_EMPTY = {
 
 describe("Home (W.3, 1.1)", () => {
   it("says when no retention period is set", async () => {
-    fakeApi({ "GET /home": HOME_EMPTY });
+    fakeApi({ "GET /home": HOME_EMPTY, "GET /withdrawals/copies-to-delete": NO_COPIES });
     renderAt("/");
     expect(await screen.findByText(/There is no built-in default/)).toBeInTheDocument();
   });
 
   it("lists pending deletions and past-retention records, not just a count", async () => {
     fakeApi({
+      "GET /withdrawals/copies-to-delete": NO_COPIES,
       "GET /home": {
         retention: {
           retention_days: 30,
@@ -48,9 +51,43 @@ describe("Home (W.3, 1.1)", () => {
     expect(within(flags).getByText(/Stored longer than the retention period/)).toBeInTheDocument();
   });
 
+  it("lists downloaded copies to delete after a withdrawal and records the confirmation", async () => {
+    let confirmed = false;
+    const waiting = {
+      withdrawals: [
+        {
+          withdrawal_id: "w1",
+          withdrawn_at: "2026-12-01T22:00:00Z",
+          copies: [
+            { filename: "posture-lab-session-abcd1234-20261201T150000Z.zip", exported_at: "2026-12-01T15:00:00Z", exported_by: "coach-1", include_originals: true },
+          ],
+        },
+      ],
+      message: "An athlete has withdrawn. Their records in the app are deleted, but these exports were downloaded earlier.",
+      confirm_note: "Confirming records who confirmed and when. The app cannot check that the files are gone.",
+    };
+    const { calls } = fakeApi({
+      "GET /home": HOME_EMPTY,
+      "GET /withdrawals/copies-to-delete": () => ({ json: confirmed ? NO_COPIES : waiting }),
+      "POST /withdrawals/w1/copies-deleted": () => {
+        confirmed = true;
+        return { json: { confirmed: 1, confirmed_by: "coach-1" } };
+      },
+    });
+    renderAt("/");
+    const box = await screen.findByTestId("copies-to-delete");
+    expect(box).toHaveTextContent("posture-lab-session-abcd1234-20261201T150000Z.zip");
+    expect(box).toHaveTextContent("with original videos");
+    expect(box).toHaveTextContent("The app cannot check that the files are gone.");
+    await userEvent.click(within(box).getByRole("button", { name: "I have deleted these copies" }));
+    expect(calls.some((c) => c.method === "POST" && c.path === "/withdrawals/w1/copies-deleted")).toBe(true);
+    await vi.waitFor(() => expect(screen.queryByTestId("copies-to-delete")).toBeNull());
+  });
+
   it("creates a profile with only a pseudonymous ID", async () => {
     const { calls } = fakeApi({
       "GET /home": HOME_EMPTY,
+      "GET /withdrawals/copies-to-delete": NO_COPIES,
       "POST /participants": { status: 201, json: participant({ id: "new1" }) },
       "GET /participants/new1": participant({ id: "new1" }),
       "GET /participants/new1/sessions": [],

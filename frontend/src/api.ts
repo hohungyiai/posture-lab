@@ -131,6 +131,9 @@ export const api = {
   putSetting: (key: string, value: string | null) => call<{ key: string; value: string | null }>("PUT", `/settings/${key}`, { value }),
   withdraw: (code: string) => call<{ deleted: boolean; message: string }>("POST", "/withdraw", { code }),
   retryPendingDeletions: () => call<{ completed: number }>("POST", "/withdrawals/retry-pending"),
+  copiesToDelete: () => call<CopiesToDelete>("GET", "/withdrawals/copies-to-delete"),
+  confirmCopiesDeleted: (withdrawalId: string) =>
+    call<{ confirmed: number; confirmed_by: string }>("POST", `/withdrawals/${withdrawalId}/copies-deleted`),
 };
 
 // ---------- Area A: recordings and intake (docs/contracts/MEDIA_POSE_API.md 3.1, 3.2, 3.4) ----------
@@ -402,6 +405,7 @@ export const compare = {
 
 export interface ExportEntry {
   export_id: string;
+  filename: string;
   include_originals: boolean;
   record_sha256: string;
   files: string[];
@@ -435,3 +439,18 @@ export const exporting = {
   run: exportSession,
   list: (sessionId: string) => call<{ exports: ExportEntry[] }>("GET", `/sessions/${sessionId}/exports`),
 };
+
+// ---------- Area B: downloaded copies after a withdrawal ----------
+
+export interface CopyToDelete {
+  filename: string;
+  exported_at: string;
+  exported_by: string;
+  include_originals: boolean;
+}
+
+export interface CopiesToDelete {
+  withdrawals: { withdrawal_id: string; withdrawn_at: string | null; copies: CopyToDelete[] }[];
+  message: string;
+  confirm_note: string;
+}

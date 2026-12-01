@@ -249,6 +249,24 @@ def withdraw(body: WithdrawIn, db: Session = Depends(get_db)):
     }
 
 
+@router.get("/withdrawals/copies-to-delete")
+def copies_to_delete(db: Session = Depends(get_db)):
+    """Downloaded exports of withdrawn athletes that the coach has not confirmed deleting."""
+    return {
+        "withdrawals": withdrawal.copies_to_delete(db),
+        "message": copy.COPIES_TO_DELETE,
+        "confirm_note": copy.COPIES_CONFIRM_NOTE,
+    }
+
+
+@router.post("/withdrawals/{withdrawal_id}/copies-deleted")
+def copies_deleted(withdrawal_id: str, db: Session = Depends(get_db), user: str = Depends(current_user)):
+    n = withdrawal.confirm_copies_deleted(db, withdrawal_id, user)
+    if n == 0:
+        raise HTTPException(404, {"code": "nothing_to_confirm", "message": copy.NOTHING_TO_CONFIRM})
+    return {"confirmed": n, "confirmed_by": user}
+
+
 @router.post("/withdrawals/retry-pending")
 def retry_pending(db: Session = Depends(get_db)):
     return {"completed": withdrawal.retry_pending(db)}

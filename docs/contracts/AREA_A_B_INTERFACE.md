@@ -9,7 +9,7 @@ Status: **agreed** by both build threads on 2026-12-01. Changes go through a pul
 - Who is acting: both areas use `backend.config.current_user()`, which reads `POSTURE_LAB_USER` and records `unknown` when it is not set.
 
 ## 2. Database
-One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`, `observations`, `landmark_corrections`, `comparisons`. The last two keep Area A's `recording_id` and `pose_run_id` as plain strings (no foreign key), so Area A's withdrawal handler can delete its rows first; Area B deletes them by `session_id`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
+One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`, `observations`, `landmark_corrections`, `comparisons`, `exports`, `withdrawn_exports`. The last two keep Area A's `recording_id` and `pose_run_id` as plain strings (no foreign key), so Area A's withdrawal handler can delete its rows first; Area B deletes them by `session_id`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
 
 ## 3. Consent gate (Area A calls Area B)
 ```python
@@ -99,4 +99,11 @@ The zip is written to a temporary file, with originals hashed and copied from di
 
 The record also carries `header.contains_example_data` and `header.example_notice` ("Example data, not a result") when any pose file is example data, and each comparison lists in `outside_this_export` any observation from another session of the athlete, which is not in this export. Missing values are `null` or the string "unknown"; nothing is filled in.
 
-Withdrawal deletes the `exports` log rows with the rest of the athlete's records. Zips already downloaded are outside the app; what happens to them is still an open question for the owner.
+Withdrawal deletes the `exports` log rows with the rest of the athlete's records (owner decision 2026-12-01: all records). Zips already downloaded must be deleted too (same decision), but the app cannot reach a file on someone's device. So, in the same transaction, withdrawal copies each export into `withdrawn_exports` (file name, when, by whom, with or without originals; no participant id, pseudonym or code). The home screen lists them under "Downloaded copies to delete" until the coach presses "I have deleted these copies", which records who confirmed and when. The page says the app cannot check that the files are gone. Every export's record also says, in `header.on_withdrawal`, that it must be deleted if the athlete withdraws.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/withdrawals/copies-to-delete` | Withdrawals with downloaded exports not yet confirmed deleted. |
+| POST | `/api/withdrawals/{withdrawal_id}/copies-deleted` | Records the coach's confirmation; 404 `nothing_to_confirm` if none is waiting. |
+
+The download's file name is rebuilt from the export log (`posture-lab-session-<first 8 of session id>-<export time>.zip`), so the list names the file the coach actually saved.
