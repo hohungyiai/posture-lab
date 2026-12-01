@@ -160,7 +160,7 @@ No comparability rules exist yet (archive gap G11), so Prototype 1 implements th
 
 ### Stage 11 — Session overview (Area B)
 
-- **11.1** The overview lists every recording with its level reached, processing status, failures with reasons, and observations.
+- **11.1** The overview lists every recording with its level reached, processing status, failures with reasons, and observations. "Every recording" means every stored recording; an upload that failed is not stored, so it is reported in the upload result and not listed here (owner decision, 2026-12-01).
 - **11.2** Failed, inferred, unavailable and restricted items are listed alongside available ones, never hidden or collapsed into a count only.
 - **11.3** Missing values are shown as missing. No zero, blank-as-zero, or average fills a gap.
 - **11.4** The overview contains no summary score, grade, traffic light or ranking.
@@ -178,7 +178,8 @@ No comparability rules exist yet (archive gap G11), so Prototype 1 implements th
 ### Cross-cutting: withdrawal and retention (Area B)
 
 - **W.1** A withdrawal page, reachable without signing in, accepts a withdrawal code. Submitting it marks consent withdrawn, stops any processing, and blocks further review and export.
-- **W.2** After withdrawal, originals, derived data and observations for that participant follow a deletion path. Prototype 1 deletes them and keeps a minimal, non-identifying log entry that a withdrawal happened and when. (What happens to exports already shared is open question Q5.)
+- **W.2** After withdrawal, all of that participant's records are deleted: the profile, consent records, sessions, original videos, pose files, observations, moved points, comparisons, the export log and their audit entries. Prototype 1 keeps only a minimal, non-identifying log entry that a withdrawal happened and when (owner decision, 2026-12-01).
+- **W.2a** Export zips that were already downloaded must be deleted too (owner decision, 2026-12-01). The app cannot delete a file on someone's device, so at withdrawal it keeps a list of those downloads (file name, when, by whom) that holds no participant id, pseudonym or code; each file name keeps the first 8 characters of the deleted session's id so the coach can match it to the zip they hold, shows the coach "Downloaded copies to delete" on the home screen, and records the coach's confirmation that they were deleted, with who and when. The screen says the app cannot check that the files are gone. Every export states that it must be deleted if the athlete withdraws.
 - **W.3** Retention period is a setting with no default value hidden in code. Records past retention are flagged on the home screen.
 
 ---
@@ -274,8 +275,8 @@ Every pull request is reviewed against this spec and `NEVER_CLAIM.md` before it 
 | Q1 | Is MediaPipe Pose Landmarker acceptable as the first pose model? | Yes, subject to the licence record |
 | Q2 | Estimated body mesh in Prototype 1? | No, skeleton only; revisit after the usability study (C08 untested) |
 | Q3 | Any numeric values (angles, distances) in the UI? | None in the UI. Raw coordinates appear only in the export, with units and `validated: false` |
-| Q4 | Athlete withdrawal without an athlete account: is a withdrawal code and notice enough? | Yes for Prototype 1; athlete accounts later |
-| Q5 | What happens to exports already shared when an athlete withdraws? | Open. Prototype 1 records who exported what and when, so the coach can follow up |
+| Q4 | Athlete withdrawal without an athlete account: is a withdrawal code and notice enough? | Yes for Prototype 1; athlete accounts later. The withdrawal page runs on the coach's machine, so the athlete withdraws there; accepted by the owner for Prototype 1 (2026-12-01) |
+| Q5 | What happens to exports already shared when an athlete withdraws? | Decided (owner, 2026-12-01): they must be deleted. The app lists them for the coach and records the coach's confirmation (W.2a); it cannot enforce deletion of a downloaded file |
 | Q6 | Retention period | Open. A setting with no hidden default; needs the PDPA review |
 | Q7 | PDPA and institutional review of coach-asserted consent | Required before any real athlete footage is used. Prototype 1 is built and tested on fixture footage only until then |
 | Q8 | Pose tracking in the browser or on a server, and where the server lives | Server-side processing; the server runs locally on the coach's machine for Prototype 1. Shared hosting waits for Q7 (section 6.1) |
