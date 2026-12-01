@@ -148,6 +148,10 @@ COMPARISON_NOT_FOUND = "This comparison was not found."
 
 # Export (stage 12)
 EXPORT_HEADER = "Basic descriptive record. Not a validated measurement."
+EXPORT_ORIGINAL_MISSING = (
+    "The original video was chosen for export but its file could not be found, so it is not in this export. "
+    "Nothing else about the recording was changed."
+)
 EXPORT_ORIGINALS_NOTE = (
     "Original videos are not included unless chosen separately, because they may show other people."
 )

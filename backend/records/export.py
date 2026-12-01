@@ -10,15 +10,17 @@ Research (12.6).
 from __future__ import annotations
 
 import hashlib
-import io
 import json
+import os
+import tempfile
 import zipfile
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import Response
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -81,6 +83,15 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _sha_file(path: Path) -> str:
+    """SHA-256 of a file read in 1 MiB pieces, so a large original is never held in memory."""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _safe_name(name: str) -> str:
     keep = "".join(c if c.isalnum() or c in "._-" else "_" for c in name)
     return keep.strip("._") or "original"
@@ -92,12 +103,18 @@ class ExportIn(BaseModel):
 
 def build(
     db: Session, session_id: str, media: SessionMedia, include_originals: bool, user: str
-) -> tuple[bytes, dict[str, Any]]:
-    """The zip bytes and the record inside it."""
+) -> tuple[Path, dict[str, Any]]:
+    """Writes the zip to a temporary file and returns its path and the record inside it.
+
+    Original videos can be several GiB, so they are hashed and copied into the
+    zip from disk in pieces; only pose files and the record are held in memory.
+    The caller deletes the file once it has been sent.
+    """
     s = db.get(RecordingSession, session_id)
     p = s.participant
     latest = consent.latest_consent(p)
     files: dict[str, bytes] = {}
+    originals: dict[str, Path] = {}
     pose_index: dict[str, dict[str, Any]] = {}
 
     recordings = []
@@ -129,11 +146,15 @@ def build(
                 entry["pose_file_note"] = copy.EXPORT_NO_POSE_FILE
             runs_out.append(entry)
         rec_out = {**view, "pose_runs": runs_out, "original_included": False}
-        if include_originals and Path(item["original_path"]).exists():
-            data = Path(item["original_path"]).read_bytes()
-            name = f"originals/{view['recording_id']}_{_safe_name(view['original_filename'])}"
-            files[name] = data
-            rec_out["original_included"] = {"path": name, "sha256": _sha(data)}
+        if include_originals:
+            src = Path(item["original_path"]) if item.get("original_path") else None
+            if src is not None and src.is_file():
+                name = f"originals/{view['recording_id']}_{_safe_name(view['original_filename'])}"
+                originals[name] = src
+                rec_out["original_included"] = {"path": name, "sha256": _sha_file(src)}
+            else:
+                # N8: a chosen original that cannot be found is said, not skipped.
+                rec_out["original_note"] = copy.EXPORT_ORIGINAL_MISSING
         recordings.append(rec_out)
 
     sources = {r["recording_id"]: r["original"]["sha256"] for r in recordings}
@@ -229,6 +250,9 @@ def build(
             "exported_by": user,
             "originals_included": include_originals,
             "originals_note": copy.EXPORT_ORIGINALS_NOTE,
+            "originals_missing": [
+                r["recording_id"] for r in recordings if include_originals and not r["original_included"]
+            ],
         },
         "participant": {"participant_id": p.id, "pseudonym": p.pseudonym},
         "consent": {
@@ -276,14 +300,23 @@ def build(
         "source_hashes": sources,
     }
     data = json.dumps(record, indent=2, sort_keys=False, default=_iso).encode()
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("session_record.json", data)
-        for name, content in files.items():
-            z.writestr(name, content)
+    fd, tmp = tempfile.mkstemp(prefix="posture-lab-export-", suffix=".zip")
+    os.close(fd)
+    out = Path(tmp)
+    try:
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+            z.writestr("session_record.json", data)
+            for name, content in files.items():
+                z.writestr(name, content)
+            for name, src in originals.items():
+                # Videos are already compressed; stored as they are, copied from disk in pieces.
+                z.write(src, name, compress_type=zipfile.ZIP_STORED)
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
     record["_record_sha256"] = _sha(data)
-    record["_files"] = ["session_record.json", *files.keys()]
-    return buf.getvalue(), record
+    record["_files"] = ["session_record.json", *files.keys(), *originals.keys()]
+    return out, record
 
 
 @router.post("/sessions/{session_id}/export")
@@ -293,12 +326,12 @@ def export_session(
     db: Session = Depends(get_db),
     media: SessionMedia = Depends(get_session_media),
     user: str = Depends(current_user),
-) -> Response:
+) -> FileResponse:
     if db.get(RecordingSession, session_id) is None:
         raise _fail(404, "session_not_found", copy.SESSION_NOT_FOUND)
     # 12.2 and 12.5: the export, with or without originals, needs "export".
     _gate(db, session_id, "export")
-    blob, record = build(db, session_id, media, body.include_originals, user)
+    path, record = build(db, session_id, media, body.include_originals, user)
     row = ExportRecord(
         session_id=session_id,
         include_originals=body.include_originals,
@@ -317,12 +350,18 @@ def export_session(
         participant_id=get_participant_id(db, session_id),
         detail={"include_originals": body.include_originals},
     )
-    db.commit()
+    try:
+        db.commit()
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
     stamp = utcnow().strftime("%Y%m%dT%H%M%SZ")
-    return Response(
-        blob,
+    # Streamed from the temporary file, which is deleted once it has been sent.
+    return FileResponse(
+        path,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="posture-lab-session-{session_id[:8]}-{stamp}.zip"'},
+        filename=f"posture-lab-session-{session_id[:8]}-{stamp}.zip",
+        background=BackgroundTask(path.unlink, missing_ok=True),
     )
 
 

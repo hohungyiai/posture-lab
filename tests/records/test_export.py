@@ -48,7 +48,7 @@ def session(client, tmp_path):
     client.app.dependency_overrides[get_pose_lookup] = lambda: (lambda db, rid: PoseRunRef(rid, "rec_1", sid, "complete", str(pose_path)) if rid == "run_1" else None)
     o = client.post("/api/observations", json={"pose_run_id": "run_1", "frame_start": 0, "frame_end": 1, "notes": "Arms by the sides."}).json()
     client.post("/api/corrections", json={"pose_run_id": "run_1", "frame_index": 1, "landmark_index": 15, "x_px": 700.0, "y_px": 400.0})
-    return {"pid": pid, "sid": sid, "sha": sha, "obs": o, "pose_path": pose_path}
+    return {"pid": pid, "sid": sid, "sha": sha, "obs": o, "pose_path": pose_path, "media": media}
 
 
 def _unzip(resp):
@@ -100,6 +100,37 @@ def test_originals_are_a_separate_choice(client, session):
     assert rec["header"]["originals_included"] is True
     inc = {x["recording_id"]: x["original_included"] for x in rec["recordings"]}
     assert hashlib.sha256(z.read(inc["rec_1"]["path"])).hexdigest() == session["sha"]
+
+
+def test_a_chosen_original_that_is_missing_is_noted_not_skipped(client, session, tmp_path):
+    """N8: Area A's review of PR 14."""
+    session["media"][1]["original_path"] = str(tmp_path / "gone.mp4")
+    z, rec = _unzip(client.post(f"/api/sessions/{session['sid']}/export", json={"include_originals": True}))
+    assert [n for n in z.namelist() if n.startswith("originals/")] == ["originals/rec_1_clip_1.mp4"]
+    assert rec["header"]["originals_missing"] == ["rec_2"]
+    rec2 = next(r for r in rec["recordings"] if r["recording_id"] == "rec_2")
+    assert rec2["original_included"] is False
+    assert "could not be found" in rec2["original_note"]
+    # Without originals chosen, nothing is reported missing.
+    _, plain = _unzip(client.post(f"/api/sessions/{session['sid']}/export", json={}))
+    assert plain["header"]["originals_missing"] == []
+    assert all("original_note" not in r for r in plain["recordings"])
+
+
+def test_the_zip_is_written_to_a_temporary_file_and_removed_after_sending(client, session, tmp_path, monkeypatch):
+    """Originals are copied from disk into a temporary zip, not built in memory, and the file is deleted once sent."""
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "spool"))
+    (tmp_path / "spool").mkdir()
+    r = client.post(f"/api/sessions/{session['sid']}/export", json={"include_originals": True})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
+    assert 'filename="posture-lab-session-' in r.headers["content-disposition"]
+    z, _ = _unzip(r)
+    info = z.getinfo("originals/rec_1_clip_1.mp4")
+    assert info.compress_type == zipfile.ZIP_STORED
+    assert list((tmp_path / "spool").iterdir()) == []
 
 
 def test_reimport_traces_every_derived_value_to_a_source_hash_and_frame(client, session):
