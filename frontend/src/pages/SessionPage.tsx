@@ -21,6 +21,9 @@ export function SessionPage() {
         <Link to={`/athletes/${data.participant_id}`}>Back to athlete</Link>
       </p>
       <h1>Session, date {data.session_date}</h1>
+      <p>
+        <Link to={`/sessions/${sessionId}/overview`}>Session overview</Link>
+      </p>
       <dl className="facts">
         <dt>Date source</dt>
         <dd>{DATE_SOURCE_LABEL[data.date_source]}</dd>

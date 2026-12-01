@@ -130,3 +130,18 @@ LANDMARK_NOT_DRAWN = (
 POSITION_OUTSIDE_FRAME = "The new position is outside the frame."
 NOTES_TOO_LONG = "Notes can be at most {limit} characters."
 MOVE_CLASHED = "Someone else moved this point at the same moment. Look at the latest position and save again."
+
+# Comparison (stage 10)
+COMPARABILITY_NOT_ESTABLISHED = (
+    "Comparability has not been established. Prototype 1 has no rules for when two "
+    "observations can be compared, so no difference between them is calculated or shown."
+)
+COMPARISON_LIMITATIONS = (
+    "Shown side by side only. The two observations are not aligned, overlaid or combined, "
+    "and no numeric difference is given. Camera position and viewpoint are not known for "
+    "either recording, so a difference in how a pose looks may come from the camera, not the athlete."
+)
+COMPARISON_SAME_OBSERVATION = "Choose two different observations."
+COMPARISON_DIFFERENT_ATHLETES = "Both observations must belong to the same athlete."
+OBSERVATION_NOT_FOUND = "This observation was not found."
+COMPARISON_NOT_FOUND = "This comparison was not found."

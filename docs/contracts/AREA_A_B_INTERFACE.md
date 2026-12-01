@@ -9,7 +9,7 @@ Status: **agreed** by both build threads on 2026-12-01. Changes go through a pul
 - Who is acting: both areas use `backend.config.current_user()`, which reads `POSTURE_LAB_USER` and records `unknown` when it is not set.
 
 ## 2. Database
-One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`, `observations`, `landmark_corrections`. The last two keep Area A's `recording_id` and `pose_run_id` as plain strings (no foreign key), so Area A's withdrawal handler can delete its rows first; Area B deletes them by `session_id`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
+One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`, `observations`, `landmark_corrections`, `comparisons`. The last two keep Area A's `recording_id` and `pose_run_id` as plain strings (no foreign key), so Area A's withdrawal handler can delete its rows first; Area B deletes them by `session_id`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
 
 ## 3. Consent gate (Area A calls Area B)
 ```python
@@ -67,3 +67,15 @@ Area B reads a pose run through `backend.records.pose_source`: the `pose_runs` r
 | GET | `/api/pose-runs/{id}/corrections` | record | Every version, by frame, landmark and version. |
 
 Errors: 404 `pose_run_not_found`, 409 `pose_file_not_available` (run not complete), 422 `frame_not_found`, `frame_range_reversed`, `landmark_not_found`, `position_outside_frame`, 503 `pose_runs_unavailable` (no Area A pose runs in this build).
+
+## 8. Comparison (stage 10, Area B only)
+Comparisons read Area A's recording metadata (`device_make`, `device_model`, `original_filename`) through `backend.records.pose_source.recording_facts`, plus the pose file's `video` and `provenance.model_version`. They never read landmark values.
+
+| Method | Path | Gate | Notes |
+|---|---|---|---|
+| GET | `/api/comparisons/preview?a=&b=` | record | What differs between two observations of the same athlete. Nothing is saved. |
+| POST | `/api/comparisons` | process | Body `{observation_a, observation_b, notes}`. Stores both ids, `comparability: "not_established"` (a database check allows no other value) and the limitations text (10.4). |
+| GET | `/api/comparisons/{id}`, `/api/participants/{id}/comparisons` | record | |
+| GET | `/api/observations/{id}`, `/api/participants/{id}/observations` | record | Used to choose the second observation from any session of the athlete. |
+
+The differences listed are recording, session, session date, device, resolution and nominal frame rate as read, pose model version, viewpoint (always unknown in Prototype 1) and frames. Each is marked same, differs or unknown. No numeric difference between poses is computed (10.3). Withdrawal deletes comparisons before observations.

@@ -95,6 +95,9 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
         return WithdrawalResult(completed=False)
 
     try:
+        from backend.records.comparisons import delete_for as _delete_comparisons
+
+        _delete_comparisons(db, pid, session_ids)
         if session_ids:
             db.execute(delete(Observation).where(Observation.session_id.in_(session_ids)))
             db.execute(delete(LandmarkCorrection).where(LandmarkCorrection.session_id.in_(session_ids)))

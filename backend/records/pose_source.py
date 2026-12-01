@@ -69,3 +69,27 @@ def read_pose_file(ref: PoseRunRef) -> dict[str, Any] | None:
 def forget_cached_files() -> None:
     """Drop every parsed pose file held in memory. Called on withdrawal."""
     _read.cache_clear()
+
+
+def recording_facts(db: Session, recording_id: str) -> dict[str, Any]:
+    """File name and device as Area A read them. Missing values are "unknown"."""
+    try:
+        from backend.media.models import Recording
+    except ImportError:  # pragma: no cover
+        return {"original_filename": "unknown", "device_make": "unknown", "device_model": "unknown"}
+    rec = db.get(Recording, recording_id)
+    meta = (rec.media_metadata or {}) if rec is not None else {}
+
+    def val(key: str) -> Any:
+        v = meta.get(key)
+        return "unknown" if v in (None, "") else v
+
+    return {
+        "original_filename": rec.original_filename if rec is not None else "unknown",
+        "device_make": val("device_make"),
+        "device_model": val("device_model"),
+    }
+
+
+def get_recording_facts() -> Callable[[Session, str], dict[str, Any]]:
+    return recording_facts

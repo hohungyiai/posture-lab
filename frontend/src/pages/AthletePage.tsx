@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, compare } from "../api";
 import { ConsentFormPanel } from "../components/ConsentFormPanel";
 import { ConsentStatus, ScopeList } from "../components/ConsentStatus";
 import { NoticePanel } from "../components/NoticePanel";
@@ -8,6 +8,7 @@ import { Problem } from "../components/Notice";
 import { SessionFormPanel } from "../components/SessionFormPanel";
 import { AIM_LABEL } from "../labels";
 import { useLoad } from "../useLoad";
+import { whereText } from "../review/ObservationsPanel";
 
 export function AthletePage() {
   const { participantId = "" } = useParams();
@@ -94,6 +95,31 @@ export function AthletePage() {
           </button>
         )}
       </section>
+
+      <SavedComparisons participantId={p.id} />
     </div>
+  );
+}
+
+function SavedComparisons({ participantId }: { participantId: string }) {
+  const saved = useLoad(() => compare.forParticipant(participantId), [participantId]);
+  return (
+    <section aria-labelledby="comparisons-h">
+      <h2 id="comparisons-h">Saved comparisons</h2>
+      {saved.problem && <Problem>{saved.problem}</Problem>}
+      {saved.data && saved.data.comparisons.length === 0 && <p>None saved.</p>}
+      {saved.data && saved.data.comparisons.length > 0 && (
+        <ul data-testid="saved-comparisons">
+          {saved.data.comparisons.map((c) => (
+            <li key={c.comparison_id}>
+              <Link to={`/compare?id=${c.comparison_id}`}>
+                {whereText(c.observation_a)} and {whereText(c.observation_b)}
+              </Link>
+              <span className="muted"> · comparability not established</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

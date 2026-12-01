@@ -296,3 +296,7 @@ def home(db: Session = Depends(get_db)):
 from backend.records.review import router as _review_router  # noqa: E402
 
 router.include_router(_review_router)
+
+from backend.records.comparisons import router as _comparisons_router  # noqa: E402
+
+router.include_router(_comparisons_router)

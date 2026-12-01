@@ -360,3 +360,40 @@ export const review = {
   moveLandmark: (body: { pose_run_id: string; frame_index: number; landmark_index: number; x_px: number; y_px: number }) =>
     call<LandmarkMove>("POST", "/corrections", body),
 };
+
+// ---------- Area B: comparison (stage 10) ----------
+
+export interface DifferenceRow {
+  aspect: string;
+  a: string | number;
+  b: string | number;
+  comparison: "same" | "differs" | "unknown" | "not compared";
+}
+
+export interface ComparisonView {
+  comparison_id: string | null;
+  participant_id: string;
+  observation_a: Observation;
+  observation_b: Observation;
+  comparability: "not_established";
+  comparability_statement: string;
+  differences: DifferenceRow[];
+  limitations: string;
+  notes: string;
+  created_by: string;
+  created_at: string | null;
+}
+
+export const compare = {
+  preview: (a: string, b: string) => call<ComparisonView>("GET", `/comparisons/preview?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
+  save: (body: { observation_a: string; observation_b: string; notes: string }) => call<ComparisonView>("POST", "/comparisons", body),
+  get: (id: string) => call<ComparisonView>("GET", `/comparisons/${id}`),
+  forParticipant: (pid: string) => call<{ comparisons: ComparisonView[] }>("GET", `/participants/${pid}/comparisons`),
+  observationsForParticipant: (pid: string) => call<{ observations: Observation[] }>("GET", `/participants/${pid}/observations`),
+  observation: (id: string) => call<Observation & { participant_id: string }>("GET", `/observations/${id}`),
+  /** Every observation of the athlete the given observation belongs to. */
+  observationsForFirst: async (id: string) => {
+    const first = await compare.observation(id);
+    return (await compare.observationsForParticipant(first.participant_id)).observations;
+  },
+};
