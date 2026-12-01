@@ -125,3 +125,22 @@ def test_other_participants_untouched(client, db):
     give_consent(client, other["id"])
     client.post("/api/withdraw", json={"code": code})
     consent.require_scope(db, other["id"], "process")
+
+
+def test_failure_in_area_b_deletion_leaves_pending_not_a_crash(client, db, engine):
+    """A row that still references the session (here a stand-in for Area A's
+    recordings table) makes Area B's own delete fail: the athlete gets the
+    pending message, not a server crash, and the gate stays closed."""
+    p, code, s = setup_athlete(client)
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE stub_recordings (id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id))"
+        )
+        conn.exec_driver_sql("INSERT INTO stub_recordings VALUES ('r1', ?)", (s["id"],))
+    r = client.post("/api/withdraw", json={"code": code})
+    assert r.status_code == 200
+    assert r.json()["deleted"] is False
+    db.expire_all()
+    assert db.get(Participant, p["id"]).deletion_pending
+    with pytest.raises(consent.ConsentBlocked):
+        consent.require_scope(db, p["id"], "record")

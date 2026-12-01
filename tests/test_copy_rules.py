@@ -28,6 +28,8 @@ def test_no_banned_terms_in_user_facing_strings():
         "The first PDPA-compliant tool",
         "This is a novel approach",
         "Centre of pressure shifted",
+        "Within 3 px of the true joint",
+        "Landmarks found in 97% of frames are reliable",
     ],
 )
 def test_checker_catches_banned_wording(text):
@@ -44,6 +46,8 @@ def test_checker_catches_banned_wording(text):
         "Upload received",
         "Download the notice",
         "Correction saved as a new version",
+        "x_px",
+        "2D landmarks in pixels of the original frame",
     ],
 )
 def test_checker_allows_required_wording(text):

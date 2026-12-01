@@ -87,13 +87,18 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
         db.rollback()
         return WithdrawalResult(completed=False)
 
-    db.execute(delete(AuditEvent).where(AuditEvent.participant_id == pid))
-    db.delete(participant)
-    entry = db.get(WithdrawalLog, log_id) if log_id else None
-    if entry is not None:
-        entry.outcome = "deleted"
-        entry.deletion_completed_at = utcnow()
-    db.commit()
+    try:
+        db.execute(delete(AuditEvent).where(AuditEvent.participant_id == pid))
+        db.delete(participant)
+        entry = db.get(WithdrawalLog, log_id) if log_id else None
+        if entry is not None:
+            entry.outcome = "deleted"
+            entry.deletion_completed_at = utcnow()
+        db.commit()
+    except Exception:  # noqa: BLE001 - e.g. rows that still reference these sessions
+        log.exception("deleting Area B rows did not finish; deletion stays pending")
+        db.rollback()
+        return WithdrawalResult(completed=False)
     return WithdrawalResult(completed=True)
 
 
