@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -91,9 +91,10 @@ describe("Session overview (stage 11)", () => {
     expect(cards).toHaveLength(3);
 
     const [one, two, three] = cards;
-    expect(await within(one).findByTestId("ov-processing")).toHaveTextContent("Processed");
+    // The cell exists while it still says "Reading…", so wait for its content, not just the element.
+    await waitFor(() => expect(within(one).getByTestId("ov-processing")).toHaveTextContent("Processed"));
     expect(within(one).getByTestId("ov-runs")).toHaveTextContent("Failed. Part of the video could not be decoded");
-    const obs = within(one).getByTestId("ov-observations");
+    const obs = await within(one).findByTestId("ov-observations");
     expect(obs).toHaveTextContent("Frame 1, 0.033 s");
     expect(obs).toHaveTextContent("Left arm raised to the side.");
     expect(obs).toHaveTextContent("inferred");
@@ -103,9 +104,9 @@ describe("Session overview (stage 11)", () => {
     expect(obs).toHaveTextContent("Over 4 frames: athlete not found on 1, not checked on 1.");
 
     expect(within(two).getByTestId("ov-level")).toHaveTextContent("Stored only. No person was found on any checked frame.");
-    expect(await within(two).findByTestId("ov-processing")).toHaveTextContent("Not processed");
+    await waitFor(() => expect(within(two).getByTestId("ov-processing")).toHaveTextContent("Not processed"));
     // A restricted item is listed with its reason, not hidden (11.2).
-    expect(await within(three).findByTestId("ov-processing")).toHaveTextContent("Restricted. The athlete has withdrawn.");
+    await waitFor(() => expect(within(three).getByTestId("ov-processing")).toHaveTextContent("Restricted. The athlete has withdrawn."));
 
     const page = document.body.textContent ?? "";
     expect(page.match(/.{20}(%|score|grade|rank).{20}/i)?.[0] ?? null).toBeNull();

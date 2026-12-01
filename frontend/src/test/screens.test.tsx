@@ -246,6 +246,7 @@ describe("Withdrawal page (W.1)", () => {
     await userEvent.type(screen.getByLabelText("Withdrawal code"), "abcd-efgh-jkmn-pqrs");
     await userEvent.click(screen.getByRole("button", { name: "Withdraw" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Your withdrawal is recorded.");
+    // The page reachable without signing in makes exactly one request: no reads of participant, session or coach data.
     expect(calls).toEqual([{ method: "POST", path: "/withdraw", body: { code: "abcd-efgh-jkmn-pqrs" } }]);
   });
 
