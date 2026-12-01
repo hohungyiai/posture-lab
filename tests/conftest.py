@@ -110,12 +110,20 @@ def client(env, gate) -> Iterator[TestClient]:
 def session_id(client) -> str:
     """A session row for recordings to point at."""
     sid = "ses_test"
-    if not HAVE_RECORDS:
-        with db_module.get_sessionmaker()() as db:
+    with db_module.get_sessionmaker()() as db:
+        if HAVE_RECORDS:
+            from backend.records.models import Participant, RecordingSession
+
+            db.add(Participant(id="par_test", pseudonym="P-test", created_by="coach-test"))
+            db.flush()
+            db.add(
+                RecordingSession(
+                    id=sid, participant_id="par_test", date_source="unknown", created_by="coach-test"
+                )
+            )
+        else:
             db.add(_StubSession(id=sid))  # type: ignore[name-defined]  # noqa: F821
-            db.commit()
-    else:  # pragma: no cover - replaced once Area B's records land
-        pytest.skip("Use Area B's session factory once backend.records exists")
+        db.commit()
     return sid
 
 
