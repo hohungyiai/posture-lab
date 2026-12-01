@@ -181,3 +181,19 @@ describe("Subject choice (5.2, 5.4)", () => {
     expect(screen.getByTestId("level")).toHaveTextContent("Basic");
   });
 });
+
+it("opens the picker on the first frame with several people when that is reported", async () => {
+  fakeApi({
+    "GET /sessions/s1": SESSION,
+    "GET /sessions/s1/recordings": {
+      recordings: [{ ...CHECKED_SEVERAL, intake: { ...CHECKED_SEVERAL.intake, frames_with_several_people_indices: [24, 48] } }],
+      note: NOTE,
+    },
+    "GET /recordings/rec_1/people?frame_index=24": {
+      frame_index: 24, people: [{ person_index: 0, box_px: { x0: 1, y0: 1, x1: 9, y1: 9 } }], scope_note: null,
+    },
+  });
+  renderAt("/sessions/s1");
+  expect(await screen.findByRole("button", { name: "Person 1 is the athlete" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Frame")).toHaveValue(24);
+});

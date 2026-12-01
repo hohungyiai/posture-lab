@@ -8,7 +8,8 @@ import { Info, Problem } from "./Notice";
 export function SubjectPicker({ recording, onChosen }: { recording: RecordingView; onChosen: (r: RecordingView) => void }) {
   const total = recording.quality?.frames_decoded;
   const maxFrame = typeof total === "number" && total > 0 ? total - 1 : null;
-  const [frame, setFrame] = useState(0);
+  // Open on the first frame where several people were found, when Area A reports it.
+  const [frame, setFrame] = useState(recording.intake.frames_with_several_people_indices?.[0] ?? 0);
   const [people, setPeople] = useState<PeopleOnFrame | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);

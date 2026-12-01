@@ -183,6 +183,7 @@ export interface RecordingView {
     state: "not_assessed" | "complete" | "failed";
     people_detected: "not_assessed" | "none" | "one" | "several";
     subject_choice_needed?: boolean;
+    frames_with_several_people_indices?: number[];
     scope_note?: string | null;
     failure_reason?: string | null;
     subject: SubjectChoice | null;
