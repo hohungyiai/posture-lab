@@ -9,6 +9,8 @@ npm test           # screen tests (Vitest, fake API)
 npm run typecheck
 ```
 
+Updating dependencies: use npm 11 or later to change `package-lock.json` (`npx npm@11 install …`). npm 10.9 crashes while resolving vitest 5's optional peer dependencies ("Cannot read properties of null (reading 'edgesOut')"). `npm ci` from the committed lockfile works on npm 10, which is what CI uses.
+
 Screens so far: home (retention flags, pending deletions, athlete list), athlete profile with consent and the printable notice, new session, settings, and the athlete's withdrawal page at `/withdraw`, which sits outside the coach layout.
 
 All user-facing text here is scanned by `tests/test_copy_rules.py` against `docs/spec/NEVER_CLAIM.md`.
