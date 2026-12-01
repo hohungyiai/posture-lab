@@ -44,6 +44,7 @@ Consent blocks return 403 as described in section 2.
 | `GET /sessions/{session_id}/recordings` | List recordings in a session. | record | 11.1, 11.2 |
 | `GET /recordings/{id}` | One recording: upload state, hash, metadata, intake, quality, level reached. | record | 4.3, 5.x, 6.x |
 | `GET /recordings/{id}/original` | The original file, byte-for-byte, with HTTP range support for the video element. | record | 4.2, 9.1 |
+| `POST /recordings/{id}/intake` | Looks for people on frames spread evenly across the recording (section 3.4). Adds an intake run; earlier runs are kept. | process | 5.1, 5.2, 6.4 |
 | `GET /recordings/{id}/frames/{frame_index}` | JPEG of one decoded frame, for subject picking. Not stored. | process | 5.2 |
 | `GET /recordings/{id}/people?frame_index=N` | People detected on that frame, as boxes in pixels with an index. Nothing else about other people is stored. | process | 5.2 |
 | `POST /recordings/{id}/subject` | Body `{frame_index, person_index}`. Stores the subject choice with who and when. | process | 5.2, 5.4 |
@@ -127,6 +128,21 @@ Rules:
 - `level_reached` is `not_assessed`, `basic` or `stored_only`, with `level_reason` in plain words when it is `stored_only` (5.1, 6.1). Enhanced and Research never appear.
 - `spatial_status` and `timing_status` use the six labels of check 6.2. Spatial is `not required for this output` (Basic review makes no spatial measurement). Timing is `provided but unverified` when the container gives presentation timestamps (nothing has checked them against a reference) and `unavailable` when it gives none.
 - `quality` (filled in PR 3) lists: decodable, subject detected, share of frames with the subject detected, per-region share of frames seen / inferred / unavailable, resolution and frame rate as read, and every cut-off used, each named and labelled `engineering_default: true, validated_threshold: false` (6.4). There is no overall pass/fail field (6.3).
+
+### 3.4 Intake, people and subject
+
+`POST /recordings/{id}/intake` checks up to 30 frames spread evenly across the recording (an engineering default, not a validated threshold) and fills `intake`, `quality`, `level_reached` and `review_possible` on the recording:
+
+- No person on any checked frame: `level_reached: "stored_only"`, `review_possible: "no"`, with `level_reason` in plain words (5.1). `intake.subject` is `{"selection": "none_detected"}`.
+- One person on every frame that has someone: `level_reached: "basic"`, `review_possible: "yes"`, `intake.subject` is `{"selection": "single_person_detected"}`.
+- More than one person on any checked frame: `intake.subject_choice_needed: true`, `level_reached: "not_assessed"` until the coach picks (5.2). `intake.scope_note` says the pose model's documentation lists images with more than one person as outside its intended use. Show it with the picker.
+- A file that can't be decoded for checking: `intake.state: "failed"` with `failure_reason`; the original is kept and the level is `stored_only`.
+
+`quality` (6.4) holds counts, never a grade or a pass/fail: `decodable`, `frames_decoded`, `subject_detected`, `frames_checked`, `frames_checked_with_a_person`, `frames_checked_with_several_people`, `body_regions` (`not_assessed` until pose processing), `resolution_as_read`, `nominal_frame_rate_as_read`, and `cut_offs` (the intake method, with `engineering_default: true, validated_threshold: false`). Show shares as "3 of 30 frames checked", not as a percentage.
+
+`GET /recordings/{id}/people?frame_index=N` returns `{"frame_index", "people": [{"person_index", "box_px": {"x0","y0","x1","y1"}}], "scope_note", "note"}`. Boxes are in pixels of the original frame and are not stored.
+
+`POST /recordings/{id}/subject` with `{"frame_index", "person_index"}` stores `{"selection": "coach_selected", "frame_index", "person_index", "box_px", "confirmed_by", "confirmed_at"}` (5.4). Only the chosen person's box is kept. A person index not on that frame returns 422 `person_not_found`. A later choice is added; earlier ones are kept.
 
 ### 3.3 Pose run (`GET /pose-runs/{id}`, also `GET /recordings/{id}/progress`)
 

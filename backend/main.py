@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import importlib
 import logging
+import tempfile
 
 from fastapi import FastAPI
 from sqlalchemy.engine import Engine
 
 from backend import __version__
+from backend.config import get_settings
 from backend.db import Base, get_engine
 
 log = logging.getLogger(__name__)
@@ -66,6 +68,12 @@ def create_app(*, create_tables: bool = True) -> FastAPI:
 
     if create_tables:
         init_db(get_engine())
+
+    # Uploads are spooled by the web framework before our code sees them. Keep those
+    # temporary files inside the data folder, not the system temp folder.
+    spool = get_settings().data_dir / "tmp"
+    spool.mkdir(parents=True, exist_ok=True)
+    tempfile.tempdir = str(spool)
 
     from backend.media import withdrawal
 
