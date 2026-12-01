@@ -100,6 +100,11 @@ def _safe_name(name: str) -> str:
 TEMP_PREFIX = "posture-lab-export-"
 
 
+def export_filename(session_id: str, exported_at: datetime) -> str:
+    """The download's file name, rebuilt from the export log so a withdrawal can name it."""
+    return f"posture-lab-session-{session_id[:8]}-{exported_at.strftime('%Y%m%dT%H%M%SZ')}.zip"
+
+
 def sweep_temp_zips(participant_id: str | None = None) -> int:
     """Deletes export zips left in the temp folder, e.g. by an interrupted download.
 
@@ -281,6 +286,7 @@ def build(
             "example_notice": (
                 copy.EXPORT_EXAMPLE_NOTICE if any(d.get("is_example") is True for d in pose_index.values()) else None
             ),
+            "on_withdrawal": copy.EXPORT_ON_WITHDRAWAL,
             "originals_missing": [
                 r["recording_id"] for r in recordings if include_originals and not r["original_included"]
             ],
@@ -386,12 +392,11 @@ def export_session(
     except BaseException:
         path.unlink(missing_ok=True)
         raise
-    stamp = utcnow().strftime("%Y%m%dT%H%M%SZ")
     # Streamed from the temporary file, which is deleted once it has been sent.
     return FileResponse(
         path,
         media_type="application/zip",
-        filename=f"posture-lab-session-{session_id[:8]}-{stamp}.zip",
+        filename=export_filename(session_id, row.created_at),
         background=BackgroundTask(path.unlink, missing_ok=True),
     )
 
@@ -404,6 +409,7 @@ def list_exports(session_id: str, db: Session = Depends(get_db)) -> dict[str, An
         "exports": [
             {
                 "export_id": r.id,
+                "filename": export_filename(r.session_id, r.created_at),
                 "include_originals": r.include_originals,
                 "record_sha256": r.record_sha256,
                 "files": r.files,

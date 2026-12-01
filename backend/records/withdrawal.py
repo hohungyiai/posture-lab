@@ -23,6 +23,7 @@ from backend.records.models import (
     Observation,
     Participant,
     WithdrawalLog,
+    WithdrawnExport,
 )
 from backend.records.timeutil import utcnow
 
@@ -83,6 +84,74 @@ def _mark_withdrawn(db: Session, participant: Participant) -> None:
     db.commit()
 
 
+def _list_downloaded_copies(db: Session, log_id: str, session_ids: list[str]) -> None:
+    """Keeps a non-identifying list of downloaded exports so the coach can be asked to delete them."""
+    from sqlalchemy import select
+
+    from backend.records.export import export_filename
+
+    rows = db.scalars(
+        select(ExportRecord).where(ExportRecord.session_id.in_(session_ids)).order_by(ExportRecord.created_at)
+    ).all()
+    for r in rows:
+        db.add(
+            WithdrawnExport(
+                withdrawal_log_id=log_id,
+                filename=export_filename(r.session_id, r.created_at),
+                exported_at=r.created_at,
+                exported_by=r.created_by,
+                include_originals=r.include_originals,
+            )
+        )
+
+
+def copies_to_delete(db: Session) -> list[dict]:
+    """Withdrawals with downloaded exports the coach has not yet confirmed deleting."""
+    from sqlalchemy import select
+
+    rows = db.scalars(
+        select(WithdrawnExport)
+        .where(WithdrawnExport.deletion_confirmed_at.is_(None))
+        .order_by(WithdrawnExport.exported_at)
+    ).all()
+    out: dict[str, dict] = {}
+    for r in rows:
+        entry = db.get(WithdrawalLog, r.withdrawal_log_id)
+        group = out.setdefault(
+            r.withdrawal_log_id,
+            {
+                "withdrawal_id": r.withdrawal_log_id,
+                "withdrawn_at": entry.withdrawn_at.isoformat() if entry else None,
+                "copies": [],
+            },
+        )
+        group["copies"].append(
+            {
+                "filename": r.filename,
+                "exported_at": r.exported_at.isoformat(),
+                "exported_by": r.exported_by,
+                "include_originals": r.include_originals,
+            }
+        )
+    return list(out.values())
+
+
+def confirm_copies_deleted(db: Session, log_id: str, user: str) -> int:
+    from sqlalchemy import select
+
+    rows = db.scalars(
+        select(WithdrawnExport).where(
+            WithdrawnExport.withdrawal_log_id == log_id, WithdrawnExport.deletion_confirmed_at.is_(None)
+        )
+    ).all()
+    now = utcnow()
+    for r in rows:
+        r.deletion_confirmed_by = user
+        r.deletion_confirmed_at = now
+    db.commit()
+    return len(rows)
+
+
 def _delete(db: Session, participant: Participant) -> WithdrawalResult:
     session_ids = [s.id for s in participant.sessions]
     pid = participant.id
@@ -99,6 +168,8 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
         from backend.records.comparisons import delete_for as _delete_comparisons
 
         _delete_comparisons(db, pid, session_ids)
+        if session_ids and log_id:
+            _list_downloaded_copies(db, log_id, session_ids)
         if session_ids:
             db.execute(delete(ExportRecord).where(ExportRecord.session_id.in_(session_ids)))
             db.execute(delete(Observation).where(Observation.session_id.in_(session_ids)))

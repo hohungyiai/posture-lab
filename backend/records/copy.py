@@ -68,7 +68,8 @@ CODE_NOT_RECOGNISED = (
 WITHDRAWAL_DONE = (
     "Your withdrawal is recorded. Your recordings, the data made from them and the coach's "
     "notes about them have been deleted. A record that a withdrawal happened, and when, is "
-    "kept without your ID."
+    "kept without your ID. If your coach downloaded any exports, they are asked to delete "
+    "those copies and confirm it. The app cannot delete a file on their device itself."
 )
 WITHDRAWAL_PENDING = (
     "Your withdrawal is recorded and nothing more will be done with your data. Deleting it "
@@ -168,3 +169,16 @@ EXPORT_MISSING_VALUES = (
 )
 EXPORT_EXAMPLE_NOTICE = "Example data, not a result. One or more pose files in this export are example data."
 EXPORT_OTHER_SESSION = "This observation belongs to another session of the same athlete, so it is not in this export."
+
+EXPORT_ON_WITHDRAWAL = (
+    "If the athlete withdraws, this file must be deleted. The app will list it for deletion, "
+    "but it cannot delete a downloaded copy itself."
+)
+COPIES_TO_DELETE = (
+    "An athlete has withdrawn. Their records in the app are deleted, but these exports were "
+    "downloaded earlier. Delete every copy, including any you sent on, then confirm here."
+)
+COPIES_CONFIRM_NOTE = (
+    "Confirming records who confirmed and when. The app cannot check that the files are gone."
+)
+NOTHING_TO_CONFIRM = "There are no downloaded copies waiting to be confirmed for this withdrawal."

@@ -66,6 +66,7 @@ export function ExportPanel({ sessionId, participantId }: { sessionId: string; p
         <input type="checkbox" checked={withOriginals} onChange={(e) => setWithOriginals(e.target.checked)} />
         Also include the original videos
       </label>
+      <p className="hint">If the athlete withdraws, you will be asked to delete every downloaded copy of this export.</p>
       <p className="hint">Off by default: original videos may show other people. Including them also needs the "export" scope.</p>
       <button type="button" onClick={run} disabled={busy || !permission?.allowed}>
         {busy ? "Preparing…" : "Export session record"}
@@ -78,7 +79,7 @@ export function ExportPanel({ sessionId, participantId }: { sessionId: string; p
           <ul data-testid="export-history">
             {history.map((x) => (
               <li key={x.export_id}>
-                {x.created_at.slice(0, 16).replace("T", " ")} by {x.created_by}, {x.include_originals ? "with original videos" : "without original videos"}.
+                <code>{x.filename}</code>, {x.created_at.slice(0, 16).replace("T", " ")} by {x.created_by}, {x.include_originals ? "with original videos" : "without original videos"}.
                 Record SHA-256 <code>{x.record_sha256.slice(0, 12)}…</code>
               </li>
             ))}

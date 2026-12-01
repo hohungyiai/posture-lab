@@ -259,7 +259,7 @@ describe("Export (stage 12)", () => {
 
   it("leaves original videos out unless chosen, and lists the export afterwards (12.5, 12.6)", async () => {
     const entry = {
-      export_id: "x1", include_originals: true, record_sha256: "b".repeat(64), files: ["session_record.json"],
+      export_id: "x1", filename: "posture-lab-session-s1-20261201T150000Z.zip", include_originals: true, record_sha256: "b".repeat(64), files: ["session_record.json"],
       created_by: "coach-1", created_at: "2026-12-01T15:00:00Z",
     };
     let exported = false;

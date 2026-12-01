@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { CopiesToDelete } from "../components/CopiesToDelete";
 import { Info, Problem } from "../components/Notice";
 import { messageOf, useLoad } from "../useLoad";
 
@@ -44,6 +45,8 @@ export function HomePage() {
   return (
     <div>
       <h1>Home</h1>
+
+      <CopiesToDelete />
 
       <section aria-labelledby="retention-h">
         <h2 id="retention-h">Retention</h2>

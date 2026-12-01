@@ -261,3 +261,51 @@ def test_a_failed_sweep_does_not_report_the_deletion_as_pending(client, session,
         json={"adult_attested": "yes", "record": True, "process": True, "retain": True, "export": True},
     ).json()["withdrawal_code"]
     assert client.post("/api/withdraw", json={"code": code}).json()["deleted"] is True
+
+
+def _withdraw(client, pid):
+    code = client.post(
+        f"/api/participants/{pid}/consent",
+        json={"adult_attested": "yes", "record": True, "process": True, "retain": True, "export": True},
+    ).json()["withdrawal_code"]
+    return client.post("/api/withdraw", json={"code": code}).json()
+
+
+def test_downloaded_exports_are_listed_for_the_coach_to_delete_after_withdrawal(client, session, db):
+    """Owner decision 2026-12-01: downloaded zips should be deleted at withdrawal."""
+    sid, pid = session["sid"], session["pid"]
+    r1 = client.post(f"/api/sessions/{sid}/export", json={})
+    r2 = client.post(f"/api/sessions/{sid}/export", json={"include_originals": True})
+    names = [r.headers["content-disposition"].split('filename="')[1].rstrip('"') for r in (r1, r2)]
+    listed = [x["filename"] for x in client.get(f"/api/sessions/{sid}/exports").json()["exports"]]
+    assert listed == names
+    _, rec = _unzip(r1)
+    assert "must be deleted" in rec["header"]["on_withdrawal"]
+
+    assert client.get("/api/withdrawals/copies-to-delete").json()["withdrawals"] == []
+    out = _withdraw(client, pid)
+    assert out["deleted"] is True and "asked to delete" in out["message"]
+
+    body = client.get("/api/withdrawals/copies-to-delete").json()
+    (w,) = body["withdrawals"]
+    assert [c["filename"] for c in w["copies"]] == names
+    assert [c["include_originals"] for c in w["copies"]] == [False, True]
+    assert "cannot check" in body["confirm_note"]
+    # Nothing in the list names the athlete.
+    assert pid not in str(body) and sid not in str(body)
+
+    done = client.post(f"/api/withdrawals/{w['withdrawal_id']}/copies-deleted")
+    assert done.status_code == 200 and done.json() == {"confirmed": 2, "confirmed_by": "coach-test"}
+    assert client.get("/api/withdrawals/copies-to-delete").json()["withdrawals"] == []
+    again = client.post(f"/api/withdrawals/{w['withdrawal_id']}/copies-deleted")
+    assert again.status_code == 404
+
+    from backend.records.models import WithdrawnExport
+
+    rows = db.query(WithdrawnExport).all()
+    assert {r.deletion_confirmed_by for r in rows} == {"coach-test"} and all(r.deletion_confirmed_at for r in rows)
+
+
+def test_withdrawal_without_exports_lists_nothing(client, session):
+    _withdraw(client, session["pid"])
+    assert client.get("/api/withdrawals/copies-to-delete").json()["withdrawals"] == []
