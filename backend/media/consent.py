@@ -20,7 +20,7 @@ def records_gate(db: Session, session_id: str, scope: str) -> None:
     """Check ``scope`` for the participant behind ``session_id``; raise 403/404 if blocked."""
     try:
         from backend.records import consent, sessions
-    except ModuleNotFoundError as exc:
+    except ImportError as exc:
         raise HTTPException(
             status_code=503,
             detail={

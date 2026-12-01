@@ -18,7 +18,10 @@ from backend.db import Base
 
 # Area B's sessions table is the target of recordings.session_id. Until Area B's
 # package lands, tests use a minimal stand-in table with the same name and key.
-HAVE_RECORDS = importlib.util.find_spec("backend.records") is not None
+try:
+    HAVE_RECORDS = importlib.util.find_spec("backend.records.sessions") is not None
+except ModuleNotFoundError:
+    HAVE_RECORDS = False
 if not HAVE_RECORDS and "sessions" not in Base.metadata.tables:
 
     class _StubSession(Base):

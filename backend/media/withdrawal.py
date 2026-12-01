@@ -32,7 +32,7 @@ def delete_session_media(db: Session, participant_id: str, session_ids: Iterable
 def register() -> bool:
     try:
         from backend.records import withdrawal
-    except ModuleNotFoundError:
+    except ImportError:
         return False
     withdrawal.register_handler(delete_session_media)
     return True
