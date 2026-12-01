@@ -20,6 +20,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgles2 ffmpeg
       - name: Install
         run: pip install -e '.[test]'
+      - name: Fetch pose model (hash-checked)
+        run: python -m scripts.fetch_models
       - name: Tests
         run: pytest -q
   docker:

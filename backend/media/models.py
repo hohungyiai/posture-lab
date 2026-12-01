@@ -36,5 +36,9 @@ class Recording(Base):
     media_metadata: Mapped[dict[str, Any]] = mapped_column(JSON)
     relationship: Mapped[str] = mapped_column(String, default="unknown")
     relationship_statement: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Intake results and subject choices, oldest first. New runs are appended;
+    # earlier entries are never overwritten (spec section 5).
+    intake_runs: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    subject_choices: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_by: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
