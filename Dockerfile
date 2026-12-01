@@ -12,6 +12,10 @@ COPY scripts ./scripts
 COPY schemas ./schemas
 RUN pip install --no-cache-dir .
 
+# Git commit of this build, recorded in every pose run (spec 7.4).
+ARG CODE_VERSION=unknown
+ENV POSTURE_LAB_CODE_VERSION=${CODE_VERSION}
+
 ENV POSTURE_LAB_DATA_DIR=/data \
     POSTURE_LAB_MODELS_DIR=/models
 
