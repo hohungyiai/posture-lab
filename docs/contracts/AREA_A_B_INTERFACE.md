@@ -79,3 +79,5 @@ Comparisons read Area A's recording metadata (`device_make`, `device_model`, `or
 | GET | `/api/observations/{id}`, `/api/participants/{id}/observations` | record | Used to choose the second observation from any session of the athlete. |
 
 The differences listed are recording, session, session date, device, resolution and nominal frame rate as read, pose model version, viewpoint (always unknown in Prototype 1) and frames. Each is marked same, differs or unknown. No numeric difference between poses is computed (10.3). Withdrawal deletes comparisons before observations.
+
+The compare page shows each start frame through Area A's `GET /api/recordings/{id}/frames/{frame_index}`, which is gated on **process**, while comparison reads are gated on **record**. With record but not process covered, the comparison still opens and each box says the frame image could not be shown; the skeleton, region status and what-differs table stay.
