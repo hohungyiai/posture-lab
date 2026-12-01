@@ -2,6 +2,7 @@
 
 Area A owns this file. Routers from each area are mounted here under /api.
 Area B's router (backend.records.api.router) is mounted when that package exists.
+Run with: uvicorn --factory backend.main:create_app
 """
 
 from __future__ import annotations
@@ -10,8 +11,10 @@ import importlib
 import logging
 
 from fastapi import FastAPI
+from sqlalchemy.engine import Engine
 
 from backend import __version__
+from backend.db import Base, get_engine
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +27,25 @@ ROUTERS = [
 ]
 
 
-def create_app() -> FastAPI:
+def init_db(engine: Engine) -> list[str]:
+    """Create every table whose foreign keys can be resolved; return the ones skipped.
+
+    Runs after the routers are imported, so both areas' tables are registered.
+    A table that points at a table not yet present (for example recordings ->
+    sessions before Area B's package lands) is skipped and logged, not guessed.
+    """
+    present = set(Base.metadata.tables)
+    ready, skipped = [], []
+    for table in Base.metadata.tables.values():
+        targets = {fk.target_fullname.split(".")[0] for fk in table.foreign_keys}
+        (ready if targets <= present else skipped).append(table)
+    Base.metadata.create_all(engine, tables=ready)
+    for table in skipped:
+        log.warning("Table %s not created: a table it refers to is not present yet", table.name)
+    return [t.name for t in skipped]
+
+
+def create_app(*, create_tables: bool = True) -> FastAPI:
     app = FastAPI(title="Posture Lab", version=__version__)
 
     @app.get("/api/health")
@@ -43,7 +64,11 @@ def create_app() -> FastAPI:
             raise
         app.include_router(getattr(module, attr), prefix="/api")
 
+    if create_tables:
+        init_db(get_engine())
+
+    from backend.media import withdrawal
+
+    withdrawal.register()
     return app
 
-
-app = create_app()
