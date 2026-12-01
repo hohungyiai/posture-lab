@@ -64,16 +64,25 @@ function sessionRoutes(extra: Record<string, unknown>) {
 describe("Processing (stage 7 screens)", () => {
   it("starts a run and shows progress from the server's frame counts only (7.1)", async () => {
     let reads = 0;
+    // Each re-read waits until the test has checked the state before it, so the
+    // poll cannot move the count on between two assertions.
+    const gates: (() => void)[] = [];
+    const nextRead = () => gates.shift()?.();
     const { calls } = fakeApi(
       sessionRoutes({
         "GET /recordings/rec_1/pose-runs": { pose_runs: [] },
         "POST /recordings/rec_1/process": { status: 202, json: run({ state: "running", frames_done: 3, frames_total: 10, pose_file_available: false }) },
-        "GET /pose-runs/run_1": () => {
+        "GET /pose-runs/run_1": async () => {
+          await new Promise<void>((resolve) => gates.push(resolve));
           reads += 1;
           return { json: reads < 2 ? run({ state: "running", frames_done: 7, frames_total: 10, pose_file_available: false }) : run({ frames_done: 10, frames_total: 10 }) };
         },
       }),
     );
+    const release = async () => {
+      await vi.waitFor(() => expect(gates.length).toBeGreaterThan(0));
+      nextRead();
+    };
     renderAt("/sessions/s1");
     const card = await screen.findByTestId("recording-card");
     expect(await within(card).findByText("Not processed yet.")).toBeInTheDocument();
@@ -84,7 +93,10 @@ describe("Processing (stage 7 screens)", () => {
     // No button to start another run while one is running.
     expect(within(card).queryByRole("button", { name: /Process/ })).not.toBeInTheDocument();
 
+    await release();
     expect(await within(card).findByText("7 of 10 frames processed")).toBeInTheDocument();
+    expect(within(card).getByRole("progressbar", { name: "Frames processed" })).toHaveAttribute("value", "7");
+    await release();
     expect(await within(card).findByTestId("run-complete")).toHaveTextContent("Processed: 10 frames.");
     expect(within(card).getByRole("link", { name: "Open review" })).toHaveAttribute("href", "/recordings/rec_1/review?run=run_1");
     expect(calls.filter((c) => c.method === "POST" && c.path === "/recordings/rec_1/process")).toHaveLength(1);
@@ -186,7 +198,7 @@ describe("Review workspace (stages 8 and 9)", () => {
     renderAt("/recordings/rec_1/review?run=run_1");
     await screen.findByTestId("overlay-2d");
     await userEvent.click(screen.getByRole("button", { name: "Next frame" }));
-    expect(screen.getByTestId("frame-info")).toHaveTextContent("Frame 1 of 3, presentation time 0.033 s");
+    expect(screen.getByTestId("frame-info")).toHaveTextContent("Frame 1 (frames 0 to 3), presentation time 0.033 s");
     // The frame controls seek the original video to that frame's presentation timestamp (8.2).
     expect((screen.getByTestId("original-video") as HTMLVideoElement).currentTime).toBeCloseTo(0.033367, 5);
 
@@ -255,9 +267,11 @@ describe("Review workspace (stages 8 and 9)", () => {
     fakeApi(reviewRoutes(file));
     renderAt("/recordings/rec_1/review?run=run_1");
     expect(await screen.findByTestId("overlay-2d")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Estimated 3D skeleton" }));
+    // Said on the page from the start, before the 3D view is picked.
     expect(screen.getByTestId("no-3d")).toHaveTextContent("Estimated 3D unavailable for this recording.");
-    expect(screen.getByText(new RegExp(reason.slice(0, 30)))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Estimated 3D skeleton" }));
+    expect(screen.getByTestId("no-3d-panel")).toHaveTextContent("Estimated 3D unavailable for this recording.");
+    expect(screen.getAllByText(new RegExp(reason.slice(0, 30)))).toHaveLength(2);
     expect(screen.getByTestId("original-video")).toBeInTheDocument();
     expect(screen.queryByTestId("view-3d")).not.toBeInTheDocument();
   });
@@ -289,7 +303,7 @@ describe("Review workspace (stages 8 and 9)", () => {
     const list = screen.getByTestId("not-found-frames");
     expect(within(list).getByText("(not decoded)", { exact: false })).toBeInTheDocument();
     await userEvent.click(within(list).getByRole("button", { name: "Frame 2" }));
-    expect(screen.getByTestId("frame-info")).toHaveTextContent("Frame 2 of 3");
+    expect(screen.getByTestId("frame-info")).toHaveTextContent("Frame 2 (frames 0 to 3)");
     expect(screen.getByTestId("not-found-on-frame")).toHaveTextContent("Athlete not found on this frame.");
     expect(screen.getByTestId("overlay-2d").querySelectorAll("circle")).toHaveLength(0);
   });

@@ -163,6 +163,7 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
         </p>
       )}
 
+      {file && <ThreeDUnavailable run={file} />}
       {file && <TrackingNote file={file} goTo={goTo} />}
 
       {file && (
@@ -208,7 +209,7 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
               Estimated 3D, not a measurement
             </p>
             {!has3d ? (
-              <ThreeDUnavailable run={file} />
+              <ThreeDUnavailable run={file} testId="no-3d-panel" />
             ) : (
               <>
                 <div className="frame-nav">
@@ -254,15 +255,20 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
               Frame{" "}
               <input
                 type="number"
-                min={0}
-                max={frames.length - 1}
+                min={frames[0].frame_index}
+                max={frames[frames.length - 1].frame_index}
                 value={frame.frame_index}
-                onChange={(e) => goTo(Number(e.target.value))}
+                onChange={(e) => {
+                  // The box holds a frame number; look up its position, since numbering need not start at 0.
+                  const pos = frames.findIndex((f) => f.frame_index === Number(e.target.value));
+                  if (pos >= 0) goTo(pos);
+                }}
                 aria-label="Frame number"
               />
             </label>
             <span data-testid="frame-info">
-              Frame {frame.frame_index} of {frames.length - 1}, presentation time {seconds(frame.pts_seconds)}
+              Frame {frame.frame_index} (frames {frames[0].frame_index} to {frames[frames.length - 1].frame_index}), presentation time{" "}
+              {seconds(frame.pts_seconds)}
             </span>
           </div>
 

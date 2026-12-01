@@ -29,12 +29,12 @@ export function ProgressText({ run }: { run: PoseRun }) {
   return <span data-testid="progress">{run.frames_done} frames processed so far (total not known yet)</span>;
 }
 
-export function ThreeDUnavailable({ run }: { run: Pick<PoseRun, "stages"> }) {
+export function ThreeDUnavailable({ run, testId = "no-3d" }: { run: Pick<PoseRun, "stages">; testId?: string }) {
   const s = run.stages?.pose_3d_estimated;
   if (!s || s.state !== "failed") return null;
   return (
     <Info>
-      <span data-testid="no-3d">Estimated 3D unavailable for this recording.</span> {s.reason} Video and 2D stay available.
+      <span data-testid={testId}>Estimated 3D unavailable for this recording.</span> {s.reason} Video and 2D stay available.
     </Info>
   );
 }

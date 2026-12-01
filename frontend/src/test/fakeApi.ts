@@ -1,7 +1,8 @@
 // A fake /api for screen tests. Each test registers the responses it needs.
 import { vi } from "vitest";
 
-type Handler = (body: any) => { status?: number; json: unknown };
+type Reply = { status?: number; json: unknown };
+type Handler = (body: any) => Reply | Promise<Reply>;
 
 export function fakeApi(routes: Record<string, Handler | unknown>) {
   const calls: { method: string; path: string; body: any }[] = [];
@@ -19,7 +20,7 @@ export function fakeApi(routes: Record<string, Handler | unknown>) {
     // A route is a handler, an explicit {status?, json} reply, or a plain JSON body.
     const out =
       typeof route === "function"
-        ? (route as Handler)(body)
+        ? await (route as Handler)(body)
         : route && typeof route === "object" && "json" in route
           ? (route as { status?: number; json: unknown })
           : { json: route };
