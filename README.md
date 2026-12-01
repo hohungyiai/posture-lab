@@ -9,7 +9,7 @@ Spec approved 2026-12-01. Build in progress: repository skeleton and the pose ou
 
 ## Run locally
 - Docker: `docker compose up --build`, then open http://127.0.0.1:8000/api/health. The first start downloads the pose model and checks its SHA-256.
-- Without Docker (Python 3.12; on Linux also `libegl1`): `pip install -e '.[test]'`, `python -m scripts.fetch_models`, `uvicorn backend.main:app`.
+- Without Docker (Python 3.12; on Linux also `libegl1`): `pip install -e '.[test]'`, `python -m scripts.fetch_models`, `uvicorn --factory backend.main:create_app`.
 - Tests: `pytest -q`.
 
 ## Contracts

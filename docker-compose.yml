@@ -3,7 +3,15 @@
 # request is the one-off model download, checked against its recorded SHA-256.
 services:
   api:
-    build: .
+    build:
+      context: .
+      args:
+        # Recorded in every pose run. Set with: CODE_VERSION=$(git rev-parse HEAD) docker compose build
+        CODE_VERSION: ${CODE_VERSION:-unknown}
+    environment:
+      # Name recorded as created_by on every row. Set it before starting, e.g.
+      # POSTURE_LAB_USER=coach-1 docker compose up
+      POSTURE_LAB_USER: ${POSTURE_LAB_USER:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
