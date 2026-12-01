@@ -263,7 +263,7 @@ Area A merges its first pull request (repo skeleton and schema) before Area B st
 
 ## 8. Review gate
 
-Every pull request is reviewed against this spec and `NEVER_CLAIM.md` before it reaches the user. See `CONTRIBUTING.md` for the full rules. In short: a reviewer that did not write the code checks the acceptance checks the pull request claims to meet, runs the tests, and checks every user-facing string against `NEVER_CLAIM.md`. A second reviewer (ChatGPT, via GitHub comments) may review after the first passes. Only the user merges to `main`.
+Every pull request is reviewed against this spec and `NEVER_CLAIM.md` before it reaches the user. See `CONTRIBUTING.md` for the full rules. In short: a reviewer that did not write the code checks the acceptance checks the pull request claims to meet, runs the tests, and checks every user-facing string against `NEVER_CLAIM.md`. A second reviewer (ChatGPT, via GitHub comments) may review after the first passes. Once a pull request passes review, Claude merges it to `main`, except that changes to this spec, `NEVER_CLAIM.md` or `CONTRIBUTING.md` need the user's explicit approval.
 
 ---
 

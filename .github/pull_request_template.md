@@ -32,4 +32,4 @@
 - [ ] New dependencies and models recorded in `docs/LICENSES.md`
 
 ## Review
-<!-- Reviewer writes "Review: pass" or "Review: changes needed" in a review. Only the owner merges. -->
+<!-- Reviewer writes "Review: pass" or "Review: changes needed" in a review. Claude merges after a pass on the latest commit; changes to the spec, NEVER_CLAIM.md or CONTRIBUTING.md need the owner's approval. -->

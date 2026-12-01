@@ -3,9 +3,20 @@
 These rules apply to everyone who writes or reviews code here: the user, Claude build threads, the Claude reviewer thread, and ChatGPT or any other assistant given access.
 
 ## 1. Merging
-- **Only the repository owner (Ho Hung Yi, `hohungyiai`) merges to `main`.** No one else merges, force-pushes to `main`, or changes branch protection.
-- Nothing merges without a **passing review** (section 3).
-- The spec (`docs/spec/PROTOTYPE_1_SPEC.md`) and the never-claim list (`docs/spec/NEVER_CLAIM.md`) change only in pull requests of their own, approved by the owner.
+Rule set by the owner (Ho Hung Yi, `hohungyiai`) on 2026-12-01.
+
+- **Claude merges a pull request to `main` once it has passed review** (section 3). All of these must hold on the pull request's latest commit:
+  - the reviewer has posted **"Review: pass"** on that commit (any push after a pass needs a new pass);
+  - every test and CI check is green;
+  - no reviewer, including a second reviewer, has an open "changes needed" or an unanswered comment;
+  - there is no `hold` label.
+- **Exceptions that need the owner's explicit approval before merging**, whatever the review says. The owner approves by merging the pull request, by approving it on GitHub, or by saying so in the project:
+  - any change to the spec (`docs/spec/PROTOTYPE_1_SPEC.md`);
+  - any change to the never-claim list (`docs/spec/NEVER_CLAIM.md`);
+  - any change to these merge and review rules (`CONTRIBUTING.md`).
+  These files change only in pull requests of their own.
+- Merges use squash merge. No one force-pushes to `main` or changes branch protection.
+- The owner can always merge, block (add the `hold` label) or revert anything.
 
 ## 2. Branches and ownership
 - One writer per branch. Do not push to a branch you did not open.
@@ -28,7 +39,7 @@ Every pull request goes through these steps in order:
    - checks the consent rules (stage 1, W.1 to W.3) are not weakened;
    - leaves a review with **"Review: pass"** or **"Review: changes needed"** and the reasons.
 3. **Second reviewer (optional).** After a pass, the owner may ask ChatGPT to review. It comments on the PR on GitHub. The author answers or fixes each comment; a fix that changes behaviour goes back to step 2.
-4. **Owner merges**, or not.
+4. **Merge.** Claude merges once section 1's conditions hold, or the owner merges for the exceptions listed there. If the owner asked for a second review on a pull request, Claude waits for it before merging.
 
 A reviewer comment that would require breaking `NEVER_CLAIM.md` or the scope below is answered with the reason and not done.
 
