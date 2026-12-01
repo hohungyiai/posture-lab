@@ -1,0 +1,53 @@
+:root {
+  --bg: #fafaf8;
+  --fg: #1d1d1b;
+  --muted: #5b5b57;
+  --line: #d8d8d2;
+  --accent: #2f5d8a;
+  --info-bg: #eef3f8;
+  --blocked-bg: #f6efe6;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171716;
+    --fg: #ececea;
+    --muted: #a5a5a0;
+    --line: #3a3a37;
+    --accent: #8db4dc;
+    --info-bg: #1f2a35;
+    --blocked-bg: #352b1f;
+  }
+}
+body { margin: 0; background: var(--bg); }
+.shell header { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: baseline; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 600; }
+nav { display: flex; gap: 1rem; }
+nav a { color: var(--accent); text-decoration: none; }
+nav a.active { text-decoration: underline; }
+.scope-line { margin: 0; color: var(--muted); font-size: 0.875rem; }
+main { max-width: 52rem; padding: 1rem; margin: 0 auto; }
+a { color: var(--accent); }
+section { margin: 1.5rem 0; }
+fieldset { border: 1px solid var(--line); margin: 1rem 0; padding: 0.75rem; }
+label { display: block; margin-top: 0.5rem; }
+label.choice { display: flex; gap: 0.5rem; align-items: center; }
+input, textarea, select { font: inherit; padding: 0.35rem; max-width: 100%; box-sizing: border-box; }
+textarea { width: 100%; min-height: 4rem; }
+button { font: inherit; margin: 0.5rem 0.5rem 0 0; padding: 0.4rem 0.8rem; }
+.hint, .muted { color: var(--muted); font-size: 0.9rem; }
+.notice { padding: 0.5rem 0.75rem; border-left: 4px solid var(--line); }
+.notice-info { background: var(--info-bg); border-left-color: var(--accent); }
+.notice-blocked { background: var(--blocked-bg); border-left-color: var(--muted); }
+.printable { white-space: pre-wrap; border: 1px solid var(--line); padding: 1rem; font-family: ui-monospace, monospace; font-size: 0.875rem; }
+.code { font-family: ui-monospace, monospace; letter-spacing: 0.05em; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0 0 0.5rem 0; }
+.withdraw-page { max-width: 32rem; }
+@media print {
+  .shell header, .no-print, nav, button { display: none; }
+  .printable { border: none; }
+}
