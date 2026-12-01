@@ -5,7 +5,8 @@ Status: **agreed** by both build threads on 2026-12-01. Changes go through a pul
 ## 1. Layout
 - Area A owns the root `pyproject.toml`, Docker Compose, CI, `backend/main.py` and the shared `backend/db.py` (`Base`, engine, `get_db`).
 - Area B owns `backend/records/` and `frontend/`. It exposes one router, `backend.records.api.router`, which `backend/main.py` mounts at `/api`.
-- Area B's first pull request carries interim copies of `pyproject.toml` and `backend/db.py` so its tests run on their own. Area A's versions win on conflict. Area B only uses `Base` and `get_db` from `backend/db.py`.
+- Area B only uses `Base` and `get_db` from `backend/db.py`. Area A creates tables with `create_all` at startup, after the routers are imported.
+- Who is acting: `backend.config.current_user()` reads `POSTURE_LAB_USER` (Area A's next pull request). Area B keeps an identical `backend.records.api.current_user` until then and switches to the shared one after.
 
 ## 2. Database
 One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
@@ -19,7 +20,7 @@ pid = get_participant_id(db, session_id)
 require_scope(db, pid, "record")    # before storing an upload
 require_scope(db, pid, "process")   # before starting a pose run
 ```
-`ConsentBlocked` has `missing_scope`, `reason` (`participant_not_found`, `withdrawn`, `not_adult`, `no_consent`, `scope_not_ticked`) and `message`, a plain sentence naming the missing scope. The API returns it as 403 with `{"reason", "message"}`.
+`ConsentBlocked` has `missing_scope`, `reason` (`participant_not_found`, `withdrawn`, `not_adult`, `no_consent`, `scope_not_ticked`) and `message`, a plain sentence naming the missing scope. The API returns it as 403 with `{"detail": {"code": "consent_scope_missing", "message", "missing_scope", "reason"}}`. Every error from either area uses `{"detail": {"code", "message", ...}}`.
 
 Area B gates "export" itself, and review screens read `permissions` from `GET /api/participants/{id}`.
 

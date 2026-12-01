@@ -1,21 +1,32 @@
-# Interim project file from Area B's first pull request, so its tests run on their own.
-# Area A's repo skeleton owns this file; on a merge conflict Area A's version wins,
-# keeping the dependencies listed here (docs/contracts/AREA_A_B_INTERFACE.md, point 1).
 [project]
 name = "posture-lab"
-version = "0.0.0"
-requires-python = ">=3.12"
+version = "0.1.0"
+description = "Prototype 1: descriptive review of general human posture in existing video"
+requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi>=0.115",
-    "sqlalchemy>=2.0",
-    "pydantic>=2.7",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "python-multipart==0.0.20",
+    "sqlalchemy==2.0.41",
+    "av==19.0.2",
+    "numpy==2.2.6",
+    "mediapipe==1.2.3",
 ]
 
 [project.optional-dependencies]
-dev = [
-    "pytest>=8",
-    "httpx>=0.27",
+test = [
+    "pytest==8.4.1",
+    "httpx==0.28.1",
+    "jsonschema==4.24.0",
 ]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
