@@ -87,6 +87,17 @@ def _get_recording(db: Session, recording_id: str) -> Recording:
     return rec
 
 
+def _get_viewable_recording(db: Session, gate: ConsentGate, recording_id: str) -> Recording:
+    """Every read of a recording goes through the consent gate (W.1).
+
+    After withdrawal, consent is marked withdrawn before deletion runs, so if
+    deletion is still pending the recording is refused (403), not shown.
+    """
+    rec = _get_recording(db, recording_id)
+    gate(db, rec.session_id, "record")
+    return rec
+
+
 @router.post("/sessions/{session_id}/recordings")
 def upload_recordings(
     session_id: str,
@@ -166,7 +177,10 @@ def _failed(name: str, reason: str, code: str = "upload_failed") -> dict[str, An
 
 
 @router.get("/sessions/{session_id}/recordings")
-def list_recordings(session_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+def list_recordings(
+    session_id: str, db: Session = Depends(get_db), gate: ConsentGate = Depends(get_consent_gate)
+) -> dict[str, Any]:
+    gate(db, session_id, "record")
     rows = db.scalars(
         select(Recording).where(Recording.session_id == session_id).order_by(Recording.created_at)
     ).all()
@@ -174,13 +188,17 @@ def list_recordings(session_id: str, db: Session = Depends(get_db)) -> dict[str,
 
 
 @router.get("/recordings/{recording_id}")
-def get_recording(recording_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
-    return recording_view(_get_recording(db, recording_id))
+def get_recording(
+    recording_id: str, db: Session = Depends(get_db), gate: ConsentGate = Depends(get_consent_gate)
+) -> dict[str, Any]:
+    return recording_view(_get_viewable_recording(db, gate, recording_id))
 
 
 @router.get("/recordings/{recording_id}/original")
-def get_original(recording_id: str, db: Session = Depends(get_db)) -> FileResponse:
-    rec = _get_recording(db, recording_id)
+def get_original(
+    recording_id: str, db: Session = Depends(get_db), gate: ConsentGate = Depends(get_consent_gate)
+) -> FileResponse:
+    rec = _get_viewable_recording(db, gate, recording_id)
     path = Path(rec.original_path)
     if not path.exists():
         raise HTTPException(

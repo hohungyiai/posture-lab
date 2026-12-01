@@ -77,3 +77,33 @@ def test_upload_allowed_then_withdrawal_deletes_it(real_client, video, env):
     assert real_client.get(f"/api/recordings/{rec_id}").status_code == 404
     originals = env / "originals"
     assert not originals.exists() or not any(originals.iterdir())
+
+
+def test_withdrawal_with_pending_deletion_blocks_viewing(real_client, video):
+    """W.1: if deletion fails part-way, the recording is still refused, not shown."""
+    from backend.records import withdrawal
+
+    pid, sid = _participant_and_session(real_client)
+    consent = real_client.post(
+        f"/api/participants/{pid}/consent", json={"adult_attested": "yes", **SCOPES}
+    ).json()
+    rec_id = _upload(real_client, sid, video()).json()["recordings"][0]["recording_id"]
+
+    def failing_handler(db, participant_id, session_ids):
+        raise OSError("disk unavailable")
+
+    withdrawal.clear_handlers()
+    withdrawal.register_handler(failing_handler)
+    try:
+        result = real_client.post("/api/withdraw", json={"code": consent["withdrawal_code"]})
+        assert result.json()["deleted"] is False
+        for url in (
+            f"/api/recordings/{rec_id}",
+            f"/api/recordings/{rec_id}/original",
+            f"/api/sessions/{sid}/recordings",
+        ):
+            resp = real_client.get(url)
+            assert resp.status_code == 403, url
+            assert resp.json()["detail"]["reason"] == "withdrawn"
+    finally:
+        withdrawal.clear_handlers()

@@ -30,7 +30,7 @@ Area B calls Area A:
 
 ## 3. HTTP API owned by Area A
 
-All paths are under `/api`. Errors use one shape:
+All paths are under `/api`. Every endpoint that returns recording data, including reads, goes through the consent gate, so after a withdrawal (even while deletion is still pending) the recording is refused with 403 and `reason: "withdrawn"` (W.1). Errors use one shape:
 
 ```json
 {"detail": {"code": "unsupported_codec", "message": "Plain-language reason.", "retry_possible": true}}
@@ -41,17 +41,17 @@ Consent blocks return 403 as described in section 2.
 | Method and path | Purpose | Gate | Spec checks |
 |---|---|---|---|
 | `POST /sessions/{session_id}/recordings` | Upload one or more files (multipart field `files`). Returns one entry per file, each received or failed on its own. | record | 4.1 to 4.6 |
-| `GET /sessions/{session_id}/recordings` | List recordings in a session, failed ones included. | | 11.1, 11.2 |
-| `GET /recordings/{id}` | One recording: upload state, hash, metadata, intake, quality, level reached. | | 4.3, 5.x, 6.x |
-| `GET /recordings/{id}/original` | The original file, byte-for-byte, with HTTP range support for the video element. | | 4.2, 9.1 |
+| `GET /sessions/{session_id}/recordings` | List recordings in a session. | record | 11.1, 11.2 |
+| `GET /recordings/{id}` | One recording: upload state, hash, metadata, intake, quality, level reached. | record | 4.3, 5.x, 6.x |
+| `GET /recordings/{id}/original` | The original file, byte-for-byte, with HTTP range support for the video element. | record | 4.2, 9.1 |
 | `GET /recordings/{id}/frames/{frame_index}` | JPEG of one decoded frame, for subject picking. Not stored. | process | 5.2 |
 | `GET /recordings/{id}/people?frame_index=N` | People detected on that frame, as boxes in pixels with an index. Nothing else about other people is stored. | process | 5.2 |
 | `POST /recordings/{id}/subject` | Body `{frame_index, person_index}`. Stores the subject choice with who and when. | process | 5.2, 5.4 |
 | `POST /recordings/{id}/process` | Starts a pose run. Refused with 409 while a subject choice is needed. | process | 7.x |
-| `GET /recordings/{id}/progress` | Progress of the latest pose run (same shape as below). | | 7.1 |
-| `GET /recordings/{id}/pose-runs` | All pose runs for the recording, oldest first. Re-processing adds a run; nothing is overwritten. | | 12.1 |
-| `GET /pose-runs/{id}` | One pose run: state, progress, stage results, provenance. | | 7.1 to 7.4 |
-| `GET /pose-runs/{id}/pose` | The pose output file (schema above). | | 8.x, 9.x, 12.3 |
+| `GET /recordings/{id}/progress` | Progress of the latest pose run (same shape as below). | record | 7.1 |
+| `GET /recordings/{id}/pose-runs` | All pose runs for the recording, oldest first. Re-processing adds a run; nothing is overwritten. | record | 12.1 |
+| `GET /pose-runs/{id}` | One pose run: state, progress, stage results, provenance. | record | 7.1 to 7.4 |
+| `GET /pose-runs/{id}/pose` | The pose output file (schema above). | record | 8.x, 9.x, 12.3 |
 
 ### 3.1 Upload response (`POST /sessions/{session_id}/recordings`, 207-style body with status 200)
 

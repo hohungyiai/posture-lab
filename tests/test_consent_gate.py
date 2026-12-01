@@ -54,3 +54,19 @@ def test_gate_fails_closed_without_consent_records():
     with pytest.raises(HTTPException) as exc:
         records_gate(None, "ses_any", "record")  # type: ignore[arg-type]
     assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize("path", ["/api/recordings/{rec}", "/api/recordings/{rec}/original", "/api/sessions/{ses}/recordings"])
+def test_reads_are_refused_when_record_scope_is_blocked(client, session_id, gate, video, path):
+    """W.1: after withdrawal (or while its deletion is pending) nothing is viewable."""
+    p = video()
+    rec = client.post(
+        f"/api/sessions/{session_id}/recordings",
+        files=[("files", (p.name, p.read_bytes(), "video/mp4"))],
+    ).json()["recordings"][0]["recording_id"]
+    url = path.format(rec=rec, ses=session_id)
+    assert client.get(url).status_code == 200
+    gate.blocked["record"] = "withdrawn"
+    resp = client.get(url)
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["reason"] == "withdrawn"
