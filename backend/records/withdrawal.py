@@ -15,7 +15,14 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from backend.records import consent
-from backend.records.models import AuditEvent, ConsentRecord, Participant, WithdrawalLog
+from backend.records.models import (
+    AuditEvent,
+    ConsentRecord,
+    LandmarkCorrection,
+    Observation,
+    Participant,
+    WithdrawalLog,
+)
 from backend.records.timeutil import utcnow
 
 log = logging.getLogger(__name__)
@@ -88,6 +95,9 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
         return WithdrawalResult(completed=False)
 
     try:
+        if session_ids:
+            db.execute(delete(Observation).where(Observation.session_id.in_(session_ids)))
+            db.execute(delete(LandmarkCorrection).where(LandmarkCorrection.session_id.in_(session_ids)))
         db.execute(delete(AuditEvent).where(AuditEvent.participant_id == pid))
         db.delete(participant)
         entry = db.get(WithdrawalLog, log_id) if log_id else None
@@ -95,6 +105,10 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
             entry.outcome = "deleted"
             entry.deletion_completed_at = utcnow()
         db.commit()
+        # Parsed pose files may still be held in memory; drop them too.
+        from backend.records.pose_source import forget_cached_files
+
+        forget_cached_files()
     except Exception:  # noqa: BLE001 - e.g. rows that still reference these sessions
         log.exception("deleting Area B rows did not finish; deletion stays pending")
         db.rollback()

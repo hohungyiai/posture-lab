@@ -290,3 +290,9 @@ def home(db: Session = Depends(get_db)):
             _participant_out(p) for p in db.scalars(select(Participant).order_by(Participant.created_at)).all()
         ],
     }
+
+
+# Observations and landmark moves (stage 8) live in their own module.
+from backend.records.review import router as _review_router  # noqa: E402
+
+router.include_router(_review_router)

@@ -9,7 +9,7 @@ Status: **agreed** by both build threads on 2026-12-01. Changes go through a pul
 - Who is acting: both areas use `backend.config.current_user()`, which reads `POSTURE_LAB_USER` and records `unknown` when it is not set.
 
 ## 2. Database
-One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
+One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`, `observations`, `landmark_corrections`. The last two keep Area A's `recording_id` and `pose_run_id` as plain strings (no foreign key), so Area A's withdrawal handler can delete its rows first; Area B deletes them by `session_id`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.
 
 ## 3. Consent gate (Area A calls Area B)
 ```python
@@ -55,3 +55,15 @@ Defined by Area A in `schemas/pose_run.schema.json` (spec section 5), plus:
 - top-level `is_example: true | false`; the frontend shows "Example data, not a result" from this field;
 - per landmark, `status` (`seen` / `inferred` / `unavailable`) kept separate from `raw_model_scores: {visibility, presence}`;
 - unavailable landmarks have `null` display coordinates; the unfiltered model output is in `model_raw`, marked not for display. The frontend never draws from `model_raw`.
+
+## 7. Observations and point moves (Area B reads Area A's pose runs)
+Area B reads a pose run through `backend.records.pose_source`: the `pose_runs` row (`state`, `pose_path`) and its recording's `session_id`. It only reads the pose file and never writes it.
+
+| Method | Path | Gate | Notes |
+|---|---|---|---|
+| POST | `/api/observations` | process | Body `{pose_run_id, frame_start, frame_end?, notes}`. The server takes `pts`, `pts_seconds` and the region status from the pose file. A range also stores, per region, how many frames were seen, inferred or unavailable, and how many frames had no athlete. |
+| GET | `/api/recordings/{id}/observations` | record | Oldest first, across all runs of the recording. |
+| POST | `/api/corrections` | process | Body `{pose_run_id, frame_index, landmark_index, x_px, y_px}`. Adds a version and copies the model's position and status beside it. Refused for a point that is not drawn (`landmark_not_drawn`) or a position outside the frame. |
+| GET | `/api/pose-runs/{id}/corrections` | record | Every version, by frame, landmark and version. |
+
+Errors: 404 `pose_run_not_found`, 409 `pose_file_not_available` (run not complete), 422 `frame_not_found`, `frame_range_reversed`, `landmark_not_found`, `position_outside_frame`, 503 `pose_runs_unavailable` (no Area A pose runs in this build).
