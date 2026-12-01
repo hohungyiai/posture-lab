@@ -312,3 +312,50 @@ export const pose = {
   file: (runId: string) => call<PoseFile>("GET", `/pose-runs/${runId}/pose`),
   originalUrl: (recordingId: string) => `/api/recordings/${recordingId}/original`,
 };
+
+// ---------- Area B: observations and landmark moves (stage 8) ----------
+
+export interface Observation {
+  observation_id: string;
+  session_id: string;
+  recording_id: string;
+  pose_run_id: string;
+  frame_start: number;
+  frame_end: number;
+  pts_start: number | null;
+  pts_seconds_start: number | null;
+  pts_end: number | null;
+  pts_seconds_end: number | null;
+  region_status: {
+    at_start: Partial<Record<Region, LandmarkStatus>>;
+    frames_in_range: number;
+    counts_by_region: Partial<Record<Region, Record<LandmarkStatus, number>>>;
+    frames_without_athlete: number;
+  };
+  notes: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface LandmarkMove {
+  correction_id: string;
+  pose_run_id: string;
+  recording_id: string;
+  frame_index: number;
+  landmark_index: number;
+  version: number;
+  x_px: number;
+  y_px: number;
+  model: { x_px: number; y_px: number; status: LandmarkStatus };
+  created_by: string;
+  created_at: string;
+}
+
+export const review = {
+  observations: (recordingId: string) => call<{ observations: Observation[] }>("GET", `/recordings/${recordingId}/observations`),
+  saveObservation: (body: { pose_run_id: string; frame_start: number; frame_end: number | null; notes: string }) =>
+    call<Observation>("POST", "/observations", body),
+  moves: (runId: string) => call<{ corrections: LandmarkMove[] }>("GET", `/pose-runs/${runId}/corrections`),
+  moveLandmark: (body: { pose_run_id: string; frame_index: number; landmark_index: number; x_px: number; y_px: number }) =>
+    call<LandmarkMove>("POST", "/corrections", body),
+};

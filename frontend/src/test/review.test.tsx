@@ -162,11 +162,14 @@ describe("Processing (stage 7 screens)", () => {
   });
 });
 
-function reviewRoutes(file: unknown, runs: unknown[] = [run()]) {
+function reviewRoutes(file: unknown, runs: unknown[] = [run()], extra: Record<string, unknown> = {}) {
   return {
     "GET /recordings/rec_1": recording(),
     "GET /recordings/rec_1/pose-runs": { pose_runs: runs },
     "GET /pose-runs/run_1/pose": file,
+    "GET /pose-runs/run_1/corrections": { corrections: [] },
+    "GET /recordings/rec_1/observations": { observations: [] },
+    ...extra,
   };
 }
 
@@ -278,6 +281,7 @@ describe("Review workspace (stages 8 and 9)", () => {
 
   it("lists runs without a pose file and their reasons, and shows the video when none finished (7.2)", async () => {
     fakeApi({
+      "GET /recordings/rec_1/observations": { observations: [] },
       "GET /recordings/rec_1": recording(),
       "GET /recordings/rec_1/pose-runs": {
         pose_runs: [run({ state: "failed", pose_file_available: false, failure_reason: "Processing stopped because of an unexpected problem. The original is kept; try again." })],

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { media, pose, type PoseFile, type PoseRun } from "../api";
+import { media, pose, review, type LandmarkMove, type Observation, type PoseFile, type PoseRun } from "../api";
 import { Info, Problem } from "../components/Notice";
 import { ThreeDUnavailable } from "../components/ProcessingPanel";
 import {
@@ -11,8 +11,12 @@ import {
   drawable2d,
   drawable3d,
   frameAtTime,
+  latestMoves,
+  withMoves,
   type View3D,
 } from "../review/skeleton";
+import { MovePointPanel } from "../review/MovePointPanel";
+import { ObservationsPanel } from "../review/ObservationsPanel";
 import { SkeletonSvg } from "../review/SkeletonSvg";
 import { messageOf, useLoad } from "../useLoad";
 
@@ -102,12 +106,31 @@ export function ReviewPage() {
       {complete.length === 0 && <Info>This recording has no finished processing run yet, so only the original video is shown.</Info>}
       {fileProblem && <Problem>{fileProblem}</Problem>}
 
-      <Workspace recordingId={recordingId} file={file} />
+      <Workspace
+        recordingId={recordingId}
+        runId={runId}
+        file={file}
+        requestedFrame={params.get("frame")}
+        onOpenOtherRun={(o) => setParams({ run: o.pose_run_id, frame: String(o.frame_start) })}
+      />
     </div>
   );
 }
 
-function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile | null }) {
+function Workspace({
+  recordingId,
+  runId,
+  file,
+  requestedFrame,
+  onOpenOtherRun,
+}: {
+  recordingId: string;
+  /** The run the pose file was fetched for. Used for every call, never the id written inside the file. */
+  runId: string | null;
+  file: PoseFile | null;
+  requestedFrame: string | null;
+  onOpenOtherRun: (o: Observation) => void;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [mode, setMode] = useState<ViewMode>("video_2d");
   const [view3d, setView3d] = useState<View3D>("front");
@@ -117,7 +140,41 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
   const has3d = file?.stages.pose_3d_estimated.state === "complete";
   const box3d = useMemo(() => (file ? bounds3d(file.frames, view3d) : null), [file, view3d]);
 
-  useEffect(() => setFrameIdx(0), [file]);
+  // Coach's point moves for this run (8.5). Shown by default; the model's output is one click away.
+  const [moves, setMoves] = useState<LandmarkMove[]>([]);
+  const [movesProblem, setMovesProblem] = useState<string | null>(null);
+  const [showMoves, setShowMoves] = useState(true);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<{ x: number; y: number } | null>(null);
+  const latest = useMemo(() => latestMoves(moves), [moves]);
+  useEffect(() => {
+    if (!file || !runId) return;
+    let live = true;
+    setMoves([]);
+    review
+      .moves(runId)
+      .then((r) => live && setMoves(r.corrections))
+      .catch((e) => live && setMovesProblem(messageOf(e)));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file]);
+
+  // Open on the frame asked for in the address (an observation's frame, 8.2), else the first.
+  useEffect(() => {
+    if (!file) return;
+    const pos = requestedFrame === null ? -1 : file.frames.findIndex((f) => f.frame_index === Number(requestedFrame));
+    if (pos >= 0) goTo(pos);
+    else setFrameIdx(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, requestedFrame]);
+
+  function openObservation(o: Observation) {
+    if (!file || o.pose_run_id !== runId) return onOpenOtherRun(o);
+    const pos = file.frames.findIndex((f) => f.frame_index === o.frame_start);
+    if (pos >= 0) goTo(pos);
+  }
 
   // While a seek started by the frame controls is in flight, the frame they chose stands.
   const seekingTo = useRef<number | null>(null);
@@ -193,7 +250,8 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
           />
           {file && mode === "video_2d" && (
             <SkeletonSvg
-              points={drawable2d(frame)}
+              points={showMoves && frame ? withMoves(drawable2d(frame), frame.frame_index, latest) : drawable2d(frame)}
+              onPick={picking ? (x, y) => setPicked({ x, y }) : undefined}
               viewBox={`0 0 ${width} ${height}`}
               radius={Math.max(3, width * 0.005)}
               className="overlay"
@@ -323,6 +381,37 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
               guessed for a part it could not see clearly. Unavailable points are not drawn.
             </p>
           </section>
+
+          {mode === "video_2d" && (
+            <>
+              <label className="choice">
+                <input type="checkbox" checked={!showMoves} onChange={(e) => setShowMoves(!e.target.checked)} />
+                Show the model's output only (hide points moved by the coach)
+              </label>
+              <p className="hint legend">
+                <span className="key key-moved" aria-hidden="true" /> Square: a point the coach moved. The model's own output is kept
+                and is shown when the box above is ticked.
+              </p>
+              <MovePointPanel
+                runId={runId!}
+                file={file}
+                frame={frame}
+                moves={moves}
+                onMoved={(m) => {
+                  setMoves((ms) => [...ms, m]);
+                  setShowMoves(true);
+                }}
+                picked={picked}
+                onPicking={(on) => {
+                  setPicking(on);
+                  setPicked(null);
+                }}
+              />
+              <Problem>{movesProblem}</Problem>
+            </>
+          )}
+
+          <ObservationsPanel recordingId={recordingId} runId={runId!} frame={frame} onOpen={openObservation} />
 
           <Provenance file={file} />
         </>

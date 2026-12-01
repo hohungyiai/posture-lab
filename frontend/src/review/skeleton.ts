@@ -1,4 +1,4 @@
-import type { LandmarkStatus, PoseFrame, Region } from "../api";
+import type { LandmarkMove, LandmarkStatus, PoseFrame, Region } from "../api";
 
 // Pairs of landmark indices joined by a line, in MediaPipe Pose Landmarker's
 // 33-point layout (the order of landmark_names in the pose file).
@@ -33,6 +33,8 @@ export interface DrawnPoint {
   status: "seen" | "inferred";
   x: number;
   y: number;
+  /** Shown at a position the coach moved it to; the model's own output is kept in the pose file. */
+  moved?: boolean;
 }
 
 /**
@@ -108,4 +110,23 @@ export function bounds3d(frames: PoseFrame[], view: View3D) {
   if (!Number.isFinite(minX)) return null;
   const pad = Math.max(maxX - minX, maxY - minY, 1e-3) * 0.1;
   return { x: minX - pad, y: minY - pad, w: maxX - minX + 2 * pad, h: maxY - minY + 2 * pad };
+}
+
+/** The latest move of each landmark, keyed "frame:landmark". */
+export function latestMoves(moves: LandmarkMove[]): Map<string, LandmarkMove> {
+  const out = new Map<string, LandmarkMove>();
+  for (const m of moves) {
+    const k = `${m.frame_index}:${m.landmark_index}`;
+    const prev = out.get(k);
+    if (!prev || m.version > prev.version) out.set(k, m);
+  }
+  return out;
+}
+
+/** Drawn 2D points with the coach's latest moves applied. Only drawn points can have moves. */
+export function withMoves(points: DrawnPoint[], frameIndex: number, latest: Map<string, LandmarkMove>): DrawnPoint[] {
+  return points.map((p) => {
+    const m = latest.get(`${frameIndex}:${p.index}`);
+    return m ? { ...p, x: m.x_px, y: m.y_px, moved: true } : p;
+  });
 }

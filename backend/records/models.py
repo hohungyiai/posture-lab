@@ -18,6 +18,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    JSON,
+    Float,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -190,4 +192,64 @@ class WithdrawalLog(Base):
 
     __table_args__ = (
         CheckConstraint("outcome IN ('deletion_pending','deleted')", name="ck_withdrawal_outcome"),
+    )
+
+
+class Observation(Base):
+    """A frame or frame range the coach chose on one recording, with notes (spec stage 8).
+
+    The pose estimate it refers to is the immutable pose file of `pose_run_id`
+    at these frames. Region status at the frames is copied here when saved.
+    Observations are added, never edited in place.
+    """
+
+    __tablename__ = "observations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), index=True)
+    # Area A ids, kept as plain strings: Area A's withdrawal handler deletes its
+    # rows before Area B deletes these.
+    recording_id: Mapped[str] = mapped_column(String(64), index=True)
+    pose_run_id: Mapped[str] = mapped_column(String(64), index=True)
+    frame_start: Mapped[int] = mapped_column(Integer)
+    frame_end: Mapped[int] = mapped_column(Integer)
+    pts_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pts_seconds_start: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pts_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pts_seconds_end: Mapped[float | None] = mapped_column(Float, nullable=True)
+    region_status: Mapped[dict] = mapped_column(JSON)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    __table_args__ = (CheckConstraint("frame_end >= frame_start", name="ck_observation_range"),)
+
+
+class LandmarkCorrection(Base):
+    """A coach's move of one 2D landmark on one frame (check 8.5).
+
+    Each move is a new version; the model's output stays in the pose file and
+    its position is copied here for reference.
+    """
+
+    __tablename__ = "landmark_corrections"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), index=True)
+    recording_id: Mapped[str] = mapped_column(String(64))
+    pose_run_id: Mapped[str] = mapped_column(String(64), index=True)
+    frame_index: Mapped[int] = mapped_column(Integer)
+    landmark_index: Mapped[int] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer)
+    x_px: Mapped[float] = mapped_column(Float)
+    y_px: Mapped[float] = mapped_column(Float)
+    model_x_px: Mapped[float] = mapped_column(Float)
+    model_y_px: Mapped[float] = mapped_column(Float)
+    model_status: Mapped[str] = mapped_column(String(16))
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("pose_run_id", "frame_index", "landmark_index", "version", name="uq_correction_version"),
+        CheckConstraint("version >= 1", name="ck_correction_version"),
     )

@@ -15,7 +15,14 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from backend.records import consent
-from backend.records.models import AuditEvent, ConsentRecord, Participant, WithdrawalLog
+from backend.records.models import (
+    AuditEvent,
+    ConsentRecord,
+    LandmarkCorrection,
+    Observation,
+    Participant,
+    WithdrawalLog,
+)
 from backend.records.timeutil import utcnow
 
 log = logging.getLogger(__name__)
@@ -88,6 +95,9 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
         return WithdrawalResult(completed=False)
 
     try:
+        if session_ids:
+            db.execute(delete(Observation).where(Observation.session_id.in_(session_ids)))
+            db.execute(delete(LandmarkCorrection).where(LandmarkCorrection.session_id.in_(session_ids)))
         db.execute(delete(AuditEvent).where(AuditEvent.participant_id == pid))
         db.delete(participant)
         entry = db.get(WithdrawalLog, log_id) if log_id else None

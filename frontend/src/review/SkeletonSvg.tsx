@@ -1,3 +1,4 @@
+import type React from "react";
 import { bonesFor, type DrawnPoint } from "./skeleton";
 
 /**
@@ -12,6 +13,7 @@ export function SkeletonSvg({
   className,
   label,
   testId,
+  onPick,
 }: {
   points: DrawnPoint[];
   viewBox: string;
@@ -19,9 +21,30 @@ export function SkeletonSvg({
   className: string;
   label: string;
   testId: string;
+  /** When set, a click on the drawing reports the position in viewBox units. */
+  onPick?: (x: number, y: number) => void;
 }) {
+  function pick(e: React.MouseEvent<SVGSVGElement>) {
+    if (!onPick) return;
+    const svg = e.currentTarget;
+    const ctm = svg.getScreenCTM?.();
+    if (!ctm || !svg.createSVGPoint) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const p = pt.matrixTransform(ctm.inverse());
+    onPick(p.x, p.y);
+  }
   return (
-    <svg className={className} viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={label} data-testid={testId}>
+    <svg
+      className={onPick ? `${className} picking` : className}
+      viewBox={viewBox}
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label={label}
+      data-testid={testId}
+      onClick={pick}
+    >
       {bonesFor(points).map(({ a, b, inferred }) => (
         <line
           key={`${a.index}-${b.index}`}
@@ -33,7 +56,21 @@ export function SkeletonSvg({
           vectorEffect="non-scaling-stroke"
         />
       ))}
-      {points.map((p) => (
+      {points.map((p) =>
+        p.moved ? (
+          <rect
+            key={p.index}
+            x={p.x - radius}
+            y={p.y - radius}
+            width={radius * 2}
+            height={radius * 2}
+            className="point point-moved"
+            data-status={p.status}
+            data-index={p.index}
+            data-moved="true"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : (
         <circle
           key={p.index}
           cx={p.x}
@@ -44,7 +81,8 @@ export function SkeletonSvg({
           data-index={p.index}
           vectorEffect="non-scaling-stroke"
         />
-      ))}
+        ),
+      )}
     </svg>
   );
 }

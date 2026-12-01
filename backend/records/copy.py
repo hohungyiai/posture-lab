@@ -115,3 +115,17 @@ NOTICE_SCOPE_YES = "  [x] {label}"
 NOTICE_SCOPE_NO = "  [ ] {label} (not agreed)"
 NOTICE_BASIS_NONE = "none given"
 NOTICE_PAGE_NOT_SET = "(the address has not been set; ask for it when you receive this notice)"
+
+# Observations and landmark moves (stage 8)
+POSE_RUN_NOT_FOUND = "This processing run was not found."
+POSE_RUNS_UNAVAILABLE = "Pose processing is not part of this build, so there is nothing to review yet."
+POSE_FILE_NOT_AVAILABLE = "This processing run has no pose file, so it cannot be reviewed."
+FRAME_NOT_FOUND = "Frame {frame} is not in this processing run, which has frames 0 to {last}."
+FRAME_RANGE_REVERSED = "The end frame comes before the start frame."
+LANDMARK_NOT_FOUND = "There is no point number {index} in this pose file."
+LANDMARK_NOT_DRAWN = (
+    "This point is not drawn on this frame because the model could not place it, so there is "
+    "nothing to move. Only drawn points can be moved."
+)
+POSITION_OUTSIDE_FRAME = "The new position is outside the frame."
+NOTES_TOO_LONG = "Notes can be at most {limit} characters."
