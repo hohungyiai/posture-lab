@@ -2,6 +2,7 @@ import { useState } from "react";
 import { media, type RecordingView } from "../api";
 import { messageOf } from "../useLoad";
 import { Info, Problem } from "./Notice";
+import { ProcessingPanel } from "./ProcessingPanel";
 import { SubjectPicker } from "./SubjectPicker";
 
 const LEVEL_LABEL: Record<RecordingView["level_reached"], string> = {
@@ -193,6 +194,8 @@ export function RecordingCard({ recording, onChange }: { recording: RecordingVie
           </Info>
         )
       )}
+
+      <ProcessingPanel recording={r} />
     </article>
   );
 }

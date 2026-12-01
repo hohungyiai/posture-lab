@@ -1,0 +1,7 @@
+{
+  // Type-checks the screen tests too. Kept out of the production build (tsconfig.json),
+  // because tests import fixtures from outside frontend/ that the image does not contain.
+  "extends": "./tsconfig.json",
+  "include": ["src"],
+  "exclude": []
+}

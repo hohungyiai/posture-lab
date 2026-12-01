@@ -231,3 +231,84 @@ export const media = {
   chooseSubject: (id: string, frameIndex: number, personIndex: number) =>
     call<RecordingView>("POST", `/recordings/${id}/subject`, { frame_index: frameIndex, person_index: personIndex }),
 };
+
+// ---------- Area A: pose runs and pose files (MEDIA_POSE_API.md 3.3, schemas/pose_run.schema.json) ----------
+
+export type StageState = "not_run" | "complete" | "failed";
+
+export interface PoseRun {
+  pose_run_id: string;
+  recording_id: string;
+  state: "queued" | "running" | "complete" | "failed" | "cancelled";
+  frames_done: number;
+  frames_total: Unknownable<number>;
+  frames_total_source: string;
+  stages: Record<"pose_2d" | "pose_3d_estimated", { state: StageState; reason: string | null }>;
+  failure_reason: string | null;
+  provenance: Record<string, unknown> | null;
+  pose_file_available: boolean;
+  created_by: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export type LandmarkStatus = "seen" | "inferred" | "unavailable";
+export type Region = "head" | "trunk" | "left_arm" | "right_arm" | "left_leg" | "right_leg";
+
+// Display coordinates are null when the landmark is unavailable. `model_raw` is never drawn.
+export interface Landmark2D {
+  index: number;
+  status: LandmarkStatus;
+  x_px: number | null;
+  y_px: number | null;
+  raw_model_scores?: { visibility: number | null; presence: number | null };
+}
+
+export interface Landmark3D {
+  index: number;
+  status: LandmarkStatus;
+  x: number | null;
+  y: number | null;
+  z: number | null;
+}
+
+export interface PoseFrame {
+  frame_index: number;
+  pts: number | null;
+  pts_seconds: number | null;
+  decoded: boolean;
+  subject_detected: "yes" | "no" | "not_assessed";
+  people_detected: number | null;
+  landmarks_2d: Landmark2D[] | null;
+  landmarks_3d_estimated: Landmark3D[] | null;
+  region_status: Record<Region, LandmarkStatus>;
+  failure_reason: string | null;
+}
+
+export interface PoseFile {
+  schema_version: string;
+  is_example: boolean;
+  example_notice?: string;
+  pose_run_id: string;
+  recording_id: string;
+  created_at: string;
+  created_by: string;
+  source: { original_sha256: string; original_filename: string };
+  video: { width_px: number; height_px: number; frames_total: number; time_base: string; nominal_frame_rate: Unknownable<number> };
+  provenance: Record<string, unknown>;
+  status_rules: Record<string, unknown>;
+  subject: SubjectChoice;
+  coordinate_frames: Record<string, Record<string, unknown>>;
+  landmark_names: string[];
+  regions: Record<Region, number[]>;
+  stages: PoseRun["stages"];
+  frames: PoseFrame[];
+}
+
+export const pose = {
+  process: (recordingId: string) => call<PoseRun>("POST", `/recordings/${recordingId}/process`),
+  runs: (recordingId: string) => call<{ pose_runs: PoseRun[] }>("GET", `/recordings/${recordingId}/pose-runs`),
+  run: (runId: string) => call<PoseRun>("GET", `/pose-runs/${runId}`),
+  file: (runId: string) => call<PoseFile>("GET", `/pose-runs/${runId}/pose`),
+  originalUrl: (recordingId: string) => `/api/recordings/${recordingId}/original`,
+};
