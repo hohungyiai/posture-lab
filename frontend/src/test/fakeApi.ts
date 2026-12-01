@@ -4,9 +4,23 @@ import { vi } from "vitest";
 type Reply = { status?: number; json: unknown };
 type Handler = (body: any) => Reply | Promise<Reply>;
 
+// Requests still being answered. After each test, setup.ts waits until this is
+// empty (settleFakeApi), so a screen from one test cannot make a late request
+// that lands in the next test's call log.
+const inFlight = new Set<Promise<unknown>>();
+
+export async function settleFakeApi() {
+  for (let round = 0; round < 50; round++) {
+    // Let chained work (a request made after another one answers) start.
+    await new Promise((r) => setTimeout(r, 0));
+    if (inFlight.size === 0) return;
+    await Promise.allSettled([...inFlight]);
+  }
+}
+
 export function fakeApi(routes: Record<string, Handler | unknown>) {
   const calls: { method: string; path: string; body: any }[] = [];
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  const answer = async (input: RequestInfo | URL, init?: RequestInit) => {
     const method = (init?.method ?? "GET").toUpperCase();
     const path = String(input).replace(/^\/api/, "");
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
@@ -25,6 +39,12 @@ export function fakeApi(routes: Record<string, Handler | unknown>) {
           ? (route as { status?: number; json: unknown })
           : { json: route };
     return new Response(JSON.stringify(out.json), { status: out.status ?? 200 });
+  };
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const p = answer(input, init);
+    inFlight.add(p);
+    void p.finally(() => inFlight.delete(p));
+    return p;
   });
   vi.stubGlobal("fetch", fetchMock);
   return { calls };
