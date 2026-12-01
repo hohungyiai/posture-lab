@@ -172,3 +172,17 @@ def test_timing_and_spatial_status_use_the_six_labels(client, session_id, video)
 
 def test_unknown_recording_is_404(client):
     assert client.get("/api/recordings/rec_missing").status_code == 404
+
+
+def test_file_over_the_size_limit_fails_plainly(client, session_id, video, monkeypatch):
+    monkeypatch.setenv("POSTURE_LAB_MAX_UPLOAD_BYTES", "100")
+    entry = _upload(client, session_id, video()).json()["recordings"][0]
+    assert entry["upload"]["state"] == "failed"
+    assert entry["upload"]["code"] == "file_too_large"
+    assert entry["upload"]["retry_possible"] is True
+
+
+def test_upload_spool_is_inside_the_data_folder(client, env):
+    import tempfile
+
+    assert Path(tempfile.gettempdir()).resolve().is_relative_to(env.resolve())
