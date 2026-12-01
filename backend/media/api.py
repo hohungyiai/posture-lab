@@ -190,6 +190,13 @@ def upload_recordings(
     for upload in files:
         name = _display_name(upload.filename)
         recording_id = new_recording_id()
+        limit = get_settings().max_upload_bytes
+        if upload.size is not None and upload.size > limit:
+            results.append(
+                _failed(name, f"The file is larger than this installation accepts ({limit} bytes).",
+                        code="file_too_large")
+            )
+            continue
         try:
             stored = store_original(_chunks(upload), data_dir, recording_id, upload.filename)
         except OSError:
