@@ -16,6 +16,7 @@ class Settings:
     data_dir: Path
     models_dir: Path
     database_url: str
+    user: str
 
 
 def get_settings() -> Settings:
@@ -24,4 +25,17 @@ def get_settings() -> Settings:
     database_url = os.environ.get(
         "POSTURE_LAB_DATABASE_URL", f"sqlite:///{data_dir / 'posture_lab.sqlite3'}"
     )
-    return Settings(data_dir=data_dir, models_dir=models_dir, database_url=database_url)
+    user = os.environ.get("POSTURE_LAB_USER", "").strip() or "unknown"
+    return Settings(
+        data_dir=data_dir, models_dir=models_dir, database_url=database_url, user=user
+    )
+
+
+def current_user() -> str:
+    """Who is acting, for created_by on every row. Shared by both build areas.
+
+    Prototype 1 has one coach on one machine and no sign-in, so this is the
+    POSTURE_LAB_USER environment variable. If it is not set, rows record "unknown"
+    rather than an invented name.
+    """
+    return get_settings().user

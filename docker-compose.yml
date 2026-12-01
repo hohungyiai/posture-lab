@@ -4,6 +4,10 @@
 services:
   api:
     build: .
+    environment:
+      # Name recorded as created_by on every row. Set it before starting, e.g.
+      # POSTURE_LAB_USER=coach-1 docker compose up
+      POSTURE_LAB_USER: ${POSTURE_LAB_USER:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
