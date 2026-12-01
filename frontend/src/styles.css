@@ -64,3 +64,36 @@ button { font: inherit; margin: 0.5rem 0.5rem 0 0; padding: 0.4rem 0.8rem; }
 .frame-boxes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .frame-boxes rect { fill: none; stroke: #ffd400; stroke-width: 4; }
 .frame-boxes text { fill: #ffd400; font-size: 28px; font-weight: 700; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+/* Review workspace (stages 8 and 9). Status colours are neutral and never the only signal: text always says seen, inferred or unavailable. */
+:root { --seen: #2f5d8a; --inferred: #8a4fa8; --unavailable: #77776f; }
+@media (prefers-color-scheme: dark) { :root { --seen: #8db4dc; --inferred: #c79be0; --unavailable: #9a9a94; } }
+main:has(.review) { max-width: 72rem; }
+.example-banner { background: #222; color: #fff; padding: 0.5rem 0.75rem; font-weight: 700; letter-spacing: 0.02em; }
+.view-switch { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.view-switch legend { padding: 0 0.25rem; }
+.review-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 60rem) { .review-grid.with-3d { grid-template-columns: 3fr 2fr; } }
+.video-wrap { position: relative; background: #000; }
+.video-wrap video { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; }
+.video-wrap .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.panel-3d { border: 1px solid var(--line); padding: 0.5rem; }
+.label-3d { margin: 0 0 0.5rem; font-weight: 700; }
+.skeleton-3d { width: 100%; height: auto; aspect-ratio: 1; background: var(--info-bg); }
+.bone { stroke-width: 2; }
+.bone-seen { stroke: var(--seen); }
+.bone-inferred { stroke: var(--inferred); stroke-dasharray: 4 3; }
+.overlay .bone-seen { stroke: #8dc3ff; }
+.overlay .bone-inferred { stroke: #e2b8ff; }
+.point { stroke-width: 2; }
+.point-seen { fill: var(--seen); stroke: var(--seen); }
+.point-inferred { fill: none; stroke: var(--inferred); stroke-dasharray: 3 2; }
+.overlay .point-seen { fill: #8dc3ff; stroke: #000; }
+.overlay .point-inferred { stroke: #f3dcff; stroke-width: 3; filter: drop-shadow(0 0 1px #000); }
+.overlay .bone-inferred { filter: drop-shadow(0 0 1px #000); }
+.status { font-weight: 600; }
+.status-seen { color: var(--seen); }
+.status-inferred { color: var(--inferred); font-style: italic; }
+.status-unavailable { color: var(--unavailable); }
+.legend .key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; }
+.legend .key-seen { background: var(--seen); }
+.legend .key-inferred { border: 2px dashed var(--inferred); box-sizing: border-box; }

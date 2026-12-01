@@ -1,6 +1,7 @@
 import { NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { AthletePage } from "./pages/AthletePage";
 import { HomePage } from "./pages/HomePage";
+import { ReviewPage } from "./pages/ReviewPage";
 import { SessionPage } from "./pages/SessionPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WithdrawPage } from "./pages/WithdrawPage";
@@ -34,6 +35,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/athletes/:participantId" element={<AthletePage />} />
         <Route path="/sessions/:sessionId" element={<SessionPage />} />
+        <Route path="/recordings/:recordingId/review" element={<ReviewPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>
