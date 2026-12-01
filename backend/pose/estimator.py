@@ -13,7 +13,6 @@ from typing import Protocol
 
 import numpy as np
 
-from backend.pose.detector import MAX_PEOPLE
 
 
 @dataclass(frozen=True)
@@ -107,7 +106,3 @@ def mediapipe_estimator(num_poses: int) -> MediaPipePoseEstimator:
         path, POSE_LANDMARKER_FULL.sha256, POSE_LANDMARKER_FULL.model_version, num_poses
     )
 
-
-def num_poses_for(selection: str) -> int:
-    """One pose when one person was found; several when the coach picked among people."""
-    return MAX_PEOPLE if selection == "coach_selected" else 1

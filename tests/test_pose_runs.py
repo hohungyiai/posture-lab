@@ -59,13 +59,16 @@ class StandInEstimator:
     runtime_version = "test"
 
     def __init__(self, num_poses: int = 1, world: bool = True, fail_at: int | None = None,
-                 fail_3d_at: int | None = None, x_shift: float = 0.0, on_frame=None):
+                 fail_3d_at: int | None = None, x_shift: float = 0.0, on_frame=None,
+                 second_person: float | None = None, script: list[list[float]] | None = None):
         self.parameters = {"num_poses": num_poses, "stand_in": True}
         self.world = world
         self.fail_at = fail_at
         self.fail_3d_at = fail_3d_at
         self.x_shift = x_shift
         self.on_frame = on_frame
+        self.second_person = second_person
+        self.script = script
         self.calls = 0
         self.closed = False
 
@@ -89,13 +92,16 @@ class StandInEstimator:
             self.on_frame(n)
         if self.fail_at is not None and n == self.fail_at:
             raise RuntimeError("stand-in failure")
+        if self.script is not None:
+            # Each entry is the people on that frame, as x offsets from the figure.
+            return [self._pose(False, shift, n) for shift in self.script[n]]
         level = float(rgb.mean())
         if level < 60:
             return []
         hidden = level > 150
         poses = [self._pose(hidden, self.x_shift, n)]
-        if self.parameters["num_poses"] > 1:
-            poses.append(self._pose(hidden, -0.3, n))
+        if self.second_person is not None:
+            poses.append(self._pose(hidden, self.second_person, n))
         return poses
 
     def close(self):
@@ -309,10 +315,11 @@ def test_coach_selected_subject_is_followed(client, ready, make_queue, tmp_path)
         name = "two"
 
         def detect(self, rgb):
-            return [PersonBox(5, 10, 60, 110), PersonBox(70, 10, 130, 110)]
+            # Boxes around the two stand-in figures: left one (shifted -0.3) and right one.
+            return [PersonBox(8, 10, 56, 110), PersonBox(55, 10, 105, 110)]
 
     client.app.dependency_overrides[get_people_detector] = lambda: TwoPeople()
-    make_queue(x_shift=0.0)  # stand-in's second pose is shifted 0.3 to the left
+    make_queue(second_person=-0.3)  # a second person 0.3 of the frame to the left
     path = figure_video(tmp_path / "two.mp4", [PERSON] * 4)
     from tests.conftest import GateStub  # noqa: F401
 
@@ -366,3 +373,98 @@ def test_pose_file_is_read_only_and_withdrawal_deletes_it(client, ready, make_qu
         assert db.get(PoseRun, run_id) is None
     assert not path.exists()
     assert not path.parent.exists()
+
+
+# --- Subject following (review of #10) ---------------------------------------------
+
+from backend.pose.runner import LOST_REASON, MAX_JUMP_PER_FRAME, associate, choose_seed  # noqa: E402
+
+SUBJECT, BYSTANDER = 0.0, 0.35  # x offsets; the gap is far beyond the per-frame limit
+
+
+def _scripted(client, ready, make_queue, script, kinds=None):
+    make_queue(script=script)
+    rec = ready(kinds or [PERSON] * len(script))
+    run = client.post(f"/api/recordings/{rec}/process").json()
+    doc = _pose_file(client, run["pose_run_id"])
+    jsonschema.validate(doc, SCHEMA)
+    return doc
+
+
+def _nose_offsets(doc):
+    return [
+        None if f["landmarks_2d"] is None else round(f["landmarks_2d"][0]["x_px"] / 160 - FIGURE["nose"][0], 3)
+        for f in doc["frames"]
+    ]
+
+
+def test_max_jump_is_recorded_as_an_engineering_default(client, ready, make_queue):
+    doc = _scripted(client, ready, make_queue, [[SUBJECT]] * 3)
+    params = doc["provenance"]["parameters"]
+    assert params["max_jump_per_frame"] == MAX_JUMP_PER_FRAME
+    assert "engineering rule, not validated" in params["subject_association"]
+
+
+def test_subject_leaves_while_a_bystander_stays(client, ready, make_queue):
+    """The bystander is never written as the subject, even when they are the only one in view."""
+    script = [[SUBJECT, BYSTANDER], [SUBJECT, BYSTANDER], [BYSTANDER], [BYSTANDER], [BYSTANDER]]
+    # Intake sees two people on some frames, so the coach must pick; pick the subject.
+    from backend.pose.detector import PersonBox, get_people_detector
+
+    class Two:
+        name = "two"
+
+        def detect(self, rgb):
+            return [PersonBox(60, 10, 100, 110), PersonBox(116, 10, 156, 110)]
+
+    client.app.dependency_overrides[get_people_detector] = lambda: Two()
+    make_queue(script=script)
+    rec = ready([PERSON] * 5, "leave.mp4")
+    client.post(f"/api/recordings/{rec}/subject", json={"frame_index": 0, "person_index": 0})
+    doc = _pose_file(client, client.post(f"/api/recordings/{rec}/process").json()["pose_run_id"])
+    jsonschema.validate(doc, SCHEMA)
+    assert _nose_offsets(doc) == [0.0, 0.0, None, None, None]
+    for f in doc["frames"][2:]:
+        assert f["subject_detected"] == "no"
+        assert f["failure_reason"] == LOST_REASON
+        assert set(f["region_status"].values()) == {"unavailable"}
+        assert f["people_detected"] == 1  # the bystander is counted, not kept
+
+
+def test_subject_leaves_then_comes_back(client, ready, make_queue):
+    script = [[SUBJECT], [SUBJECT], [], [BYSTANDER], [SUBJECT], [SUBJECT]]
+    doc = _scripted(client, ready, make_queue, script)
+    assert _nose_offsets(doc) == [0.0, 0.0, None, None, 0.0, 0.0]
+    assert doc["frames"][2]["failure_reason"] is None  # nobody in view
+    assert doc["frames"][3]["failure_reason"] == LOST_REASON  # only a bystander in view
+
+
+def test_following_starts_from_the_frame_the_coach_picked_on():
+    """The coach picked person A on frame 3. Seeding that box at frame 0 instead would lock onto B."""
+    a = [(0.1 + 0.1 * i, 0.5) for i in range(5)]  # A walks in from the left: 0.1 .. 0.5
+    b = [(0.6, 0.5)] * 5  # B stands still at 0.6
+    centres = [[a[i], b[i]] for i in range(5)]
+    choice = {"frame_index": 3, "box_px": {"x0": 35, "x1": 45, "y0": 40, "y1": 60}}  # A at 0.4
+    seed_frame, seed = choose_seed(centres, choice, 100, 100)
+    assert seed_frame == 3 and seed == pytest.approx((0.4, 0.5))
+    chosen, _ = associate(centres, seed_frame, seed, max_jump=0.12)
+    assert chosen == [0, 0, 0, 0, 0]
+    # The old behaviour (seed applied at frame 0, no jump limit) took B there:
+    wrong, _ = associate(centres, 0, seed, max_jump=1.0)
+    assert wrong[0] == 1
+
+
+def test_more_than_one_person_with_no_pick_is_not_guessed():
+    centres = [[(0.2, 0.5), (0.8, 0.5)]] * 3
+    seed_frame, seed = choose_seed(centres, None, 100, 100)
+    chosen, reasons = associate(centres, seed_frame, seed)
+    assert chosen == [None, None, None]
+    assert all(reasons)
+
+
+def test_every_person_is_counted_even_when_intake_found_one(client, ready, make_queue):
+    """The model is always asked for several poses, so a second person later in the clip is counted."""
+    doc = _scripted(client, ready, make_queue, [[SUBJECT], [SUBJECT], [SUBJECT, BYSTANDER]])
+    assert [f["people_detected"] for f in doc["frames"]] == [1, 1, 2]
+    assert _nose_offsets(doc) == [0.0, 0.0, 0.0]
+    assert doc["provenance"]["parameters"]["num_poses"] > 1

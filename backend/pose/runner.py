@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from backend.config import get_settings
 from backend.media.frames import count_frames, iter_frames
 from backend.media.models import Recording
-from backend.pose.estimator import PoseEstimator, RawPose, num_poses_for
+from backend.pose.detector import MAX_PEOPLE
+from backend.pose.estimator import PoseEstimator, RawPose
 from backend.pose.landmarks import (
     DEFAULT_RULES,
     LANDMARK_NAMES,
@@ -60,7 +61,6 @@ COORDINATE_FRAMES = {
 
 NO_3D_REASON = "The model returned no estimated 3D landmarks for any frame with the person in it."
 NO_SUBJECT_3D_REASON = "No frame had the person in it, so there was nothing to estimate in 3D."
-SUBJECT_CHOICE_NEEDED = "More than one person was found. Pick the person to review first."
 
 
 class RunCancelled(Exception):
@@ -101,25 +101,85 @@ def _box_centre(pose: RawPose) -> tuple[float, float] | None:
     return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
 
 
-def pick_subject(
-    poses: list[RawPose], reference: tuple[float, float] | None
-) -> tuple[RawPose | None, tuple[float, float] | None]:
-    """The pose nearest the subject's last known position (normalised coordinates).
+# Engineering default, not validated: the furthest the followed person's box centre may
+# move between consecutive frames, as a fraction of the frame (normalised x/y distance).
+# Beyond it, the frame is marked "person not found" rather than taking someone else.
+MAX_JUMP_PER_FRAME = 0.12
 
-    Engineering rule, not validated: with several people, identity across frames
-    is kept by nearest box centre to the previous frame's subject.
+LOST_REASON = (
+    "The person being followed was not found near their last position on this frame, "
+    "so no landmarks are shown."
+)
+NOT_YET_REASON = (
+    "More than one person is in view and none could be matched to the chosen person, "
+    "so no landmarks are shown."
+)
+
+
+def _dist(a: tuple[float, float], b: tuple[float, float]) -> float:
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+
+def associate(
+    centres_per_frame: list[list[tuple[float, float] | None]],
+    seed_frame: int | None,
+    seed_centre: tuple[float, float] | None,
+    max_jump: float = MAX_JUMP_PER_FRAME,
+) -> tuple[list[int | None], list[str | None]]:
+    """Which pose (by index) is the subject on each frame, following outwards from a seed.
+
+    From the seed frame, the subject is followed forwards and backwards. On each
+    frame the pose nearest the last good position is taken only if it is within
+    ``max_jump``; otherwise the frame has no subject, and the last good position
+    is kept for re-finding the person later. Another person is never taken
+    because they are the only one in view.
     """
-    scored = [(p, _box_centre(p)) for p in poses]
-    scored = [(p, c) for p, c in scored if c is not None]
-    if not scored:
-        return None, reference
-    if reference is None or len(scored) == 1:
-        pose, centre = scored[0]
-        return pose, centre
-    pose, centre = min(
-        scored, key=lambda pc: (pc[1][0] - reference[0]) ** 2 + (pc[1][1] - reference[1]) ** 2
-    )
-    return pose, centre
+    n = len(centres_per_frame)
+    chosen: list[int | None] = [None] * n
+    reasons: list[str | None] = [None] * n
+    if seed_frame is None or seed_centre is None or not 0 <= seed_frame < n:
+        return chosen, [NOT_YET_REASON if any(c for c in f) else None for f in centres_per_frame]
+
+    def follow(order: range) -> None:
+        last = seed_centre
+        for i in order:
+            options = [(k, c) for k, c in enumerate(centres_per_frame[i]) if c is not None]
+            if not options:
+                continue  # nobody in view: plain "no subject", no reason needed
+            k, c = min(options, key=lambda kc: _dist(kc[1], last))
+            if _dist(c, last) <= max_jump:
+                chosen[i] = k
+                last = c
+            else:
+                reasons[i] = LOST_REASON
+
+    follow(range(seed_frame, n))
+    follow(range(seed_frame - 1, -1, -1))
+    return chosen, reasons
+
+
+def choose_seed(
+    centres_per_frame: list[list[tuple[float, float] | None]],
+    coach_choice: dict[str, Any] | None,
+    width: int | None,
+    height: int | None,
+) -> tuple[int | None, tuple[float, float] | None]:
+    """Where following starts.
+
+    Coach-selected: the frame the coach picked on, at the centre of the box they picked.
+    Otherwise: the first frame on which exactly one person is in view.
+    """
+    if coach_choice is not None and width and height:
+        box = coach_choice["box_px"]
+        return coach_choice["frame_index"], (
+            (box["x0"] + box["x1"]) / 2 / width,
+            (box["y0"] + box["y1"]) / 2 / height,
+        )
+    for i, centres in enumerate(centres_per_frame):
+        present = [c for c in centres if c is not None]
+        if len(present) == 1:
+            return i, present[0]
+    return None, None
 
 
 def _landmarks_2d(pose: RawPose, width: int, height: int) -> tuple[list[dict], list[str]]:
@@ -248,7 +308,7 @@ def _process(db: Session, run: PoseRun, rec: Recording, estimator_factory: Estim
     run.frames_total_source = "decoded_count"
     db.commit()
 
-    estimator = estimator_factory(num_poses_for(subject["selection"]))
+    estimator = estimator_factory(MAX_PEOPLE)
     try:
         frames, width, height, time_base, stage_3d = _estimate_frames(
             db, run, rec, estimator, subject
@@ -265,7 +325,13 @@ def _process(db: Session, run: PoseRun, rec: Recording, estimator_factory: Estim
         "code_version": code_version(),
         "parameters": {
             **estimator.parameters,
-            "subject_association": "nearest box centre to the previous frame's subject (engineering rule)",
+            "subject_association": (
+                "followed outwards from the coach's chosen frame (or the first frame with exactly "
+                "one person) by nearest box centre, never further than max_jump_per_frame; "
+                "engineering rule, not validated"
+            ),
+            "max_jump_per_frame": MAX_JUMP_PER_FRAME,
+            "max_jump_units": "fraction of the frame (normalised image coordinates)",
             "status_rules": "see status_rules",
         },
     }
@@ -315,13 +381,11 @@ def _process(db: Session, run: PoseRun, rec: Recording, estimator_factory: Estim
 
 
 def _estimate_frames(db, run, rec, estimator, subject):
-    frames: list[dict[str, Any]] = []
-    reference = None
+    """Two steps: estimate every frame (progress counts these), then follow the subject."""
+    raw: list[tuple[Any, list[RawPose]]] = []
     width = height = None
     time_base = rec.media_metadata.get("time_base")
     last_ts = -1
-    with_subject = with_3d = 0
-    failed_3d: str | None = None
 
     for frame in iter_frames(Path(rec.original_path)):
         if frame.index % CANCEL_CHECK_EVERY == 0:
@@ -330,57 +394,67 @@ def _estimate_frames(db, run, rec, estimator, subject):
         ts = round(frame.pts_seconds * 1000) if frame.pts_seconds is not None else last_ts + 1
         ts = max(ts, last_ts + 1)  # video mode needs strictly increasing timestamps
         last_ts = ts
-
         poses = estimator.estimate(frame.rgb, ts)
-        if subject["selection"] == "coach_selected" and reference is None:
-            box = rec.subject_choices[-1]["box_px"]
-            reference = ((box["x0"] + box["x1"]) / 2 / width, (box["y0"] + box["y1"]) / 2 / height)
-        pose, reference = pick_subject(poses, reference)
+        raw.append(((frame.index, frame.pts, frame.pts_seconds), poses))
+        run.frames_done = len(raw)
+        if len(raw) % PROGRESS_EVERY == 0:
+            db.commit()
 
+    centres = [[_box_centre(p) for p in poses] for _, poses in raw]
+    coach_choice = rec.subject_choices[-1] if rec.subject_choices else None
+    seed_frame, seed_centre = choose_seed(centres, coach_choice, width, height)
+    chosen, reasons = associate(centres, seed_frame, seed_centre)
+
+    frames: list[dict[str, Any]] = []
+    with_subject = with_3d = 0
+    failed_3d: str | None = None
+    for (index, pts, pts_seconds), poses, pick, reason in zip(
+        (r[0] for r in raw), (r[1] for r in raw), chosen, reasons
+    ):
         entry: dict[str, Any] = {
-            "frame_index": frame.index,
-            "pts": frame.pts,
-            "pts_seconds": round(frame.pts_seconds, 6) if frame.pts_seconds is not None else None,
+            "frame_index": index,
+            "pts": pts,
+            "pts_seconds": round(pts_seconds, 6) if pts_seconds is not None else None,
             "decoded": True,
             "people_detected": len(poses),
             "failure_reason": None,
         }
-        if pose is None:
+        if pick is None:
             entry |= {
                 "subject_detected": "no",
                 "landmarks_2d": None,
                 "landmarks_3d_estimated": None,
                 "region_status": region_statuses(None),
+                "failure_reason": reason,
             }
-        else:
-            with_subject += 1
-            lm2d, statuses = _landmarks_2d(pose, width, height)
-            lm3d = None
-            if failed_3d is None:
-                try:
-                    lm3d = _landmarks_3d(pose, statuses)
-                except Exception:  # 3D failing leaves 2D in place (7.3)
-                    log.exception("Estimated 3D failed on frame %s", frame.index)
-                    failed_3d = (
-                        "Estimated 3D could not be produced for this recording "
-                        f"(stopped at frame {frame.index}). Video and 2D are available."
-                    )
-                    for earlier in frames:
-                        earlier["landmarks_3d_estimated"] = None
-                    lm3d = None
-            if lm3d is not None:
-                with_3d += 1
-            entry |= {
-                "subject_detected": "yes",
-                "landmarks_2d": lm2d,
-                "landmarks_3d_estimated": lm3d,
-                "region_status": region_statuses(statuses),
-            }
-        frames.append(entry)
+            frames.append(entry)
+            continue
 
-        run.frames_done = len(frames)
-        if len(frames) % PROGRESS_EVERY == 0:
-            db.commit()
+        pose = poses[pick]
+        with_subject += 1
+        lm2d, statuses = _landmarks_2d(pose, width, height)
+        lm3d = None
+        if failed_3d is None:
+            try:
+                lm3d = _landmarks_3d(pose, statuses)
+            except Exception:  # 3D failing leaves 2D in place (7.3)
+                log.exception("Estimated 3D failed on frame %s", index)
+                failed_3d = (
+                    "Estimated 3D could not be produced for this recording "
+                    f"(stopped at frame {index}). Video and 2D are available."
+                )
+                for earlier in frames:
+                    earlier["landmarks_3d_estimated"] = None
+                lm3d = None
+        if lm3d is not None:
+            with_3d += 1
+        entry |= {
+            "subject_detected": "yes",
+            "landmarks_2d": lm2d,
+            "landmarks_3d_estimated": lm3d,
+            "region_status": region_statuses(statuses),
+        }
+        frames.append(entry)
 
     if failed_3d:
         stage_3d = {"state": "failed", "reason": failed_3d}
