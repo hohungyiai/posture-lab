@@ -4,16 +4,25 @@ Every dependency and every model file is recorded here in the pull request that 
 
 ## Python runtime dependencies
 
+Rule: this table lists direct dependencies (those named in `pyproject.toml`). Their own dependencies are not listed row by row; the full installed tree and its licences can be produced with `pip list` and each package's metadata. Bundled native libraries that carry obligations of their own are recorded in notes below the table.
+
 | Name | Version | Licence | Source | Added in | Notes |
 |---|---|---|---|---|---|
 | fastapi | 0.165.0 | MIT | PyPI | Area A PR 1 | API |
 | uvicorn | 0.55.0 | BSD-3-Clause | PyPI | Area A PR 1 | API server |
 | python-multipart | 0.0.20 | Apache-2.0 | PyPI | Area A PR 1 | File upload parsing |
 | SQLAlchemy | 2.0.41 | MIT | PyPI | Area A PR 1 | Shared database base |
-| pydantic | as required by fastapi 0.165.0 | MIT | PyPI | Area B PR 1 | Request validation in backend/records; installed with fastapi, imported directly |
-| av (PyAV) | 19.0.2 | BSD-3-Clause | PyPI | Area A PR 1 | Video decoding and metadata. The binary wheel bundles FFmpeg shared libraries; their build licence (LGPL expected) is to be confirmed by the reviewer before any distribution beyond the coach's own machine. |
+| pydantic | 2.14.4 | MIT | PyPI | Area B PR 1 | Request validation in backend/records (imported directly) |
+| av (PyAV) | 19.0.2 | BSD-3-Clause (PyAV code); bundled libraries: see note below | PyPI | Area A PR 1 | Video decoding and metadata. See "PyAV bundled libraries" below. |
 | numpy | 2.2.6 | BSD-3-Clause | PyPI | Area A PR 1 | Frame arrays |
-| mediapipe | 1.2.3 | Apache-2.0 | PyPI | Area A PR 1 | Pose Landmarker runtime. Pulls in absl-py (Apache-2.0), flatbuffers (Apache-2.0), opencv-contrib-python (Apache-2.0), matplotlib (Matplotlib licence, PSF-style), sounddevice (MIT), certifi (MPL-2.0). On Linux it needs the system library libEGL (package `libegl1`). |
+| mediapipe | 1.2.3 | Apache-2.0 | PyPI | Area A PR 1 | Pose Landmarker runtime. On Linux it needs the system library libEGL (package `libegl1`). |
+
+### PyAV bundled libraries (checked 2026-12-01, `av==19.0.2`, Linux x86_64 wheel, Python 3.12)
+
+- The FFmpeg 8 libraries in the wheel (libavutil, libavcodec, libavformat, libavdevice, libavfilter, libswscale, libswresample) report their licence as **LGPL version 3 or later** (`av._core.library_meta`; built with `--enable-version3`).
+- The wheel also bundles **libx264 and libx265, which are GPL-2.0-or-later**, and other codec and support libraries (among them libvpx, libdav1d, libopus, libwebp, SVT-AV1, libvmaf, libvpl, GnuTLS, Nettle, GMP) under their own licences.
+- So the wheel as shipped is not LGPL-only. Running it on the coach's own machine, as Prototype 1 does, is fine.
+- **Giving the Docker image or the wheel to anyone else brings GPL obligations** (and the other bundled libraries' terms). That needs a licence decision first, for example building PyAV against an FFmpeg without GPL components.
 
 ## Test dependencies
 

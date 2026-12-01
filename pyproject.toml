@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn==0.55.0",
     "python-multipart==0.0.20",
     "sqlalchemy==2.0.41",
+    "pydantic==2.14.4",
     "av==19.0.2",
     "numpy==2.2.6",
     "mediapipe==1.2.3",
