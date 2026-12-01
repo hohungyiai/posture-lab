@@ -7,7 +7,8 @@ from sqlalchemy.pool import StaticPool
 
 from backend.db import Base, get_db
 from backend.records import withdrawal
-from backend.records.api import current_user, router
+from backend.config import current_user
+from backend.records.api import router
 
 
 @pytest.fixture

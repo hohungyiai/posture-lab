@@ -70,3 +70,23 @@ def test_nothing_mounted_without_a_build(tmp_path):
     app = FastAPI()
     assert mount_frontend(app, tmp_path / "missing") is False
     assert TestClient(app).get("/withdraw").status_code == 404
+
+
+def test_create_app_serves_frontend_after_api(dist, monkeypatch):
+    from backend.main import create_app
+
+    monkeypatch.setenv("POSTURE_LAB_FRONTEND_DIST", str(dist))
+    c = TestClient(create_app(create_tables=False))
+    assert c.get("/api/health").json()["status"] == "running"
+    assert "SHELL" in c.get("/withdraw").text
+    r = c.get("/api/definitely-not-a-route")
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "not_found"
+
+
+def test_create_app_without_build_is_api_only(tmp_path, monkeypatch):
+    from backend.main import create_app
+
+    monkeypatch.setenv("POSTURE_LAB_FRONTEND_DIST", str(tmp_path / "none"))
+    c = TestClient(create_app(create_tables=False))
+    assert c.get("/withdraw").status_code == 404
