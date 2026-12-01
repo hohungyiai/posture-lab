@@ -57,6 +57,7 @@ LEVEL_REASON_ABOVE_BASIC = {
     ),
 }
 
+API_PATH_NOT_FOUND = "There is no such address, or no such method for it, in the Posture Lab API."
 UNKNOWN_SETTING = "There is no such setting."
 SESSION_NOT_FOUND = "Session not found."
 PSEUDONYM_TAKEN = "That pseudonymous ID is already in use."

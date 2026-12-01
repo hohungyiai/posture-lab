@@ -91,3 +91,29 @@ def test_session_creation_records_audit(client, db):
     give_consent(client, p["id"])
     s = make_session(client, p["id"])
     assert db.query(AuditEvent).filter_by(entity_id=s["id"], action="session_created").count() == 1
+
+
+def test_records_use_the_shared_current_user(SessionLocal, monkeypatch):
+    """One coach shows up under one name across both areas (no override here)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from backend.db import get_db
+    from backend.records.api import router
+
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+
+    def _db():
+        s = SessionLocal()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    app.dependency_overrides[get_db] = _db
+    c = TestClient(app)
+    monkeypatch.setenv("POSTURE_LAB_USER", "coach-a")
+    assert c.post("/api/participants", json={}).json()["created_by"] == "coach-a"
+    monkeypatch.delenv("POSTURE_LAB_USER")
+    assert c.post("/api/participants", json={}).json()["created_by"] == "unknown"

@@ -84,5 +84,11 @@ def create_app(*, create_tables: bool = True) -> FastAPI:
         from backend.pose.jobs import get_job_queue
 
         get_job_queue().recover()
+
+    # Area B: serve the built frontend from the same origin, after every /api
+    # router, and only when frontend/dist exists (POSTURE_LAB_FRONTEND_DIST).
+    from backend.records.webapp import mount_frontend
+
+    mount_frontend(app)
     return app
 

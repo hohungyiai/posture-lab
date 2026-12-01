@@ -6,7 +6,7 @@ Status: **agreed** by both build threads on 2026-12-01. Changes go through a pul
 - Area A owns the root `pyproject.toml`, Docker Compose, CI, `backend/main.py` and the shared `backend/db.py` (`Base`, engine, `get_db`).
 - Area B owns `backend/records/` and `frontend/`. It exposes one router, `backend.records.api.router`, which `backend/main.py` mounts at `/api`.
 - Area B only uses `Base` and `get_db` from `backend/db.py`. Area A creates tables with `create_all` at startup, after the routers are imported.
-- Who is acting: `backend.config.current_user()` reads `POSTURE_LAB_USER` (Area A's next pull request). Area B keeps an identical `backend.records.api.current_user` until then and switches to the shared one after.
+- Who is acting: both areas use `backend.config.current_user()`, which reads `POSTURE_LAB_USER` and records `unknown` when it is not set.
 
 ## 2. Database
 One SQLite file. Area B tables: `participants`, `withdrawal_codes`, `consent_records`, `sessions`, `audit_events`, `settings`, `withdrawal_log`. Area A's `recordings.session_id` is a foreign key to `sessions.id`.

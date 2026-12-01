@@ -1,7 +1,6 @@
 """Area B HTTP API, mounted by Area A's app at /api (interface point 1)."""
 from __future__ import annotations
 
-import os
 from datetime import date, datetime
 from typing import Literal
 
@@ -11,16 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.config import current_user
 from backend.db import get_db
 from backend.records import audit, consent, copy, levels, retention, sessions, settings, withdrawal
 from backend.records.models import Participant, RecordingSession, new_id
 
 router = APIRouter()
-
-
-def current_user() -> str:
-    """Prototype 1 has one local coach and no sign-in (spec section 2)."""
-    return os.environ.get("POSTURE_LAB_USER", "coach")
 
 
 class Strict(BaseModel):
