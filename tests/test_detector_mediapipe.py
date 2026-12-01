@@ -41,3 +41,20 @@ def test_test_pattern_has_no_people(detector):
     for i in range(8):
         img[:, i * 40 : (i + 1) * 40] = ((i * 37) % 255, (i * 91) % 255, (i * 53) % 255)
     assert detector.detect(img) == []
+
+
+def test_video_mode_estimator_returns_nothing_for_frames_without_people(detector):
+    from backend.pose.estimator import MediaPipePoseEstimator
+
+    est = MediaPipePoseEstimator(
+        verify_model(POSE_LANDMARKER_FULL, MODELS_DIR),
+        POSE_LANDMARKER_FULL.sha256,
+        POSE_LANDMARKER_FULL.model_version,
+        num_poses=1,
+    )
+    try:
+        for ts in (0, 40, 80):
+            assert est.estimate(np.full((240, 320, 3), 90, dtype=np.uint8), ts) == []
+        assert est.parameters["running_mode"] == "VIDEO"
+    finally:
+        est.close()

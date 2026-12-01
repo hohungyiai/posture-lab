@@ -22,6 +22,10 @@ RUN pip install --no-cache-dir .
 
 COPY --from=frontend /src/dist ./frontend/dist
 
+# Git commit of this build, recorded in every pose run (spec 7.4).
+ARG CODE_VERSION=unknown
+ENV POSTURE_LAB_CODE_VERSION=${CODE_VERSION}
+
 ENV POSTURE_LAB_DATA_DIR=/data \
     POSTURE_LAB_MODELS_DIR=/models \
     POSTURE_LAB_FRONTEND_DIST=/app/frontend/dist

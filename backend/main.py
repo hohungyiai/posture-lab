@@ -79,6 +79,12 @@ def create_app(*, create_tables: bool = True) -> FastAPI:
 
     withdrawal.register()
 
+    if create_tables:
+        # Runs left "running" by a stopped server are marked failed; queued ones resume.
+        from backend.pose.jobs import get_job_queue
+
+        get_job_queue().recover()
+
     # Area B: serve the built frontend from the same origin, after every /api
     # router, and only when frontend/dist exists (POSTURE_LAB_FRONTEND_DIST).
     from backend.records.webapp import mount_frontend
