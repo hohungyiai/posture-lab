@@ -66,7 +66,7 @@ Area B reads a pose run through `backend.records.pose_source`: the `pose_runs` r
 | POST | `/api/corrections` | process | Body `{pose_run_id, frame_index, landmark_index, x_px, y_px}`. Adds a version and copies the model's position and status beside it. Refused for a point that is not drawn (`landmark_not_drawn`) or a position outside the frame. |
 | GET | `/api/pose-runs/{id}/corrections` | record | Every version, by frame, landmark and version. |
 
-Errors: 404 `pose_run_not_found`, 409 `pose_file_not_available` (run not complete), 422 `frame_not_found`, `frame_range_reversed`, `landmark_not_found`, `position_outside_frame`, 503 `pose_runs_unavailable` (no Area A pose runs in this build).
+Errors: 404 `pose_run_not_found`, 409 `pose_file_not_available` (run not complete), 422 `frame_not_found`, `frame_range_reversed`, `landmark_not_found`, `position_outside_frame`, 409 `move_clashed` (two saves of the same point at once), 503 `pose_runs_unavailable` (no Area A pose runs in this build).
 
 ## 8. Comparison (stage 10, Area B only)
 Comparisons read Area A's recording metadata (`device_make`, `device_model`, `original_filename`) through `backend.records.pose_source.recording_facts`, plus the pose file's `video` and `provenance.model_version`. They never read landmark values.

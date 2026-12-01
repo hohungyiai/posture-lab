@@ -186,8 +186,11 @@ export function SessionOverviewPage() {
                     </table>
                     {o.region_status.frames_in_range > 1 && (
                       <p className="hint">
-                        Over {o.region_status.frames_in_range} frames: athlete not found on {o.region_status.frames_without_athlete}, not
-                        checked on {o.region_status.frames_not_checked ?? "an unknown number"}.
+                        Over {o.region_status.frames_in_range} frames: athlete not found on {o.region_status.frames_without_athlete},{" "}
+                        {o.region_status.frames_not_checked === undefined
+                          ? "not-checked count not recorded"
+                          : `not checked on ${o.region_status.frames_not_checked}`}
+                        .
                       </p>
                     )}
                     <p>
