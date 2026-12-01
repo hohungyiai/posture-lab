@@ -97,6 +97,28 @@ def _safe_name(name: str) -> str:
     return keep.strip("._") or "original"
 
 
+TEMP_PREFIX = "posture-lab-export-"
+
+
+def sweep_temp_zips(participant_id: str | None = None) -> int:
+    """Deletes export zips left in the temp folder, e.g. by an interrupted download.
+
+    At startup every one is stale. On withdrawal only the athlete's own are
+    removed (their id is in the name); a download already being sent keeps its
+    open file handle on Linux and macOS, so it can finish.
+    """
+    folder = Path(tempfile.gettempdir())
+    pattern = f"{TEMP_PREFIX}{participant_id}-*.zip" if participant_id else f"{TEMP_PREFIX}*.zip"
+    n = 0
+    for f in folder.glob(pattern):
+        try:
+            f.unlink()
+            n += 1
+        except FileNotFoundError:
+            pass
+    return n
+
+
 class ExportIn(BaseModel):
     include_originals: bool = False
 
@@ -228,6 +250,11 @@ def build(
             "comparison_id": c.id,
             "observation_a": c.observation_a_id,
             "observation_b": c.observation_b_id,
+            "outside_this_export": {
+                side: {"observation_id": oid, "note": copy.EXPORT_OTHER_SESSION}
+                for side, oid in (("observation_a", c.observation_a_id), ("observation_b", c.observation_b_id))
+                if oid not in obs_ids
+            },
             "comparability": c.comparability,
             "differences": c.differences,
             "limitations": c.limitations,
@@ -250,6 +277,10 @@ def build(
             "exported_by": user,
             "originals_included": include_originals,
             "originals_note": copy.EXPORT_ORIGINALS_NOTE,
+            "contains_example_data": any(d.get("is_example") is True for d in pose_index.values()),
+            "example_notice": (
+                copy.EXPORT_EXAMPLE_NOTICE if any(d.get("is_example") is True for d in pose_index.values()) else None
+            ),
             "originals_missing": [
                 r["recording_id"] for r in recordings if include_originals and not r["original_included"]
             ],
@@ -292,7 +323,7 @@ def build(
             },
             "time": "pts in the recording's time_base; pts_seconds in seconds",
         },
-        "missing_values": "Any value that could not be read is the string \"unknown\". Nothing is filled in.",
+        "missing_values": copy.EXPORT_MISSING_VALUES,
         "recordings": recordings,
         "observations": observations,
         "landmark_corrections": corrections,
@@ -300,7 +331,7 @@ def build(
         "source_hashes": sources,
     }
     data = json.dumps(record, indent=2, sort_keys=False, default=_iso).encode()
-    fd, tmp = tempfile.mkstemp(prefix="posture-lab-export-", suffix=".zip")
+    fd, tmp = tempfile.mkstemp(prefix=f"{TEMP_PREFIX}{p.id}-", suffix=".zip")
     os.close(fd)
     out = Path(tmp)
     try:

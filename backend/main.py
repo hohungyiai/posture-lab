@@ -74,6 +74,10 @@ def create_app(*, create_tables: bool = True) -> FastAPI:
     spool = get_settings().data_dir / "tmp"
     spool.mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = str(spool)
+    # Export zips left by a download interrupted before a restart are stale.
+    from backend.records.export import sweep_temp_zips
+
+    sweep_temp_zips()
 
     from backend.media import withdrawal
 

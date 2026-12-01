@@ -95,6 +95,8 @@ The zip holds:
 - `pose/<pose_run_id>.json`: Area A's pose files, copied byte for byte, so the hashes in the record match (12.7). A run without a pose file is listed with a note, not left out.
 - `originals/<recording_id>_<name>`: only when `include_originals` is true, because originals may show other people (12.5). Stored without compression. A chosen original whose file cannot be found is not skipped silently: the recording gets an `original_note` and its id is listed in `header.originals_missing` (N8).
 
-The zip is written to a temporary file, with originals hashed and copied from disk in 1 MiB pieces, and streamed back; the file is deleted once sent. Only the record and the pose files are held in memory, so a 4 GiB original does not need 4 GiB of memory.
+The zip is written to a temporary file, with originals hashed and copied from disk in 1 MiB pieces, and streamed back; the file is deleted once sent. Only the record and the pose files are held in memory, so a 4 GiB original does not need 4 GiB of memory. The temporary file is named `posture-lab-export-<participant_id>-*.zip`; every such file is deleted at startup, and an athlete's own are deleted on withdrawal, so a download interrupted before the file was removed does not outlive the athlete's records.
+
+The record also carries `header.contains_example_data` and `header.example_notice` ("Example data, not a result") when any pose file is example data, and each comparison lists in `outside_this_export` any observation from another session of the athlete, which is not in this export. Missing values are `null` or the string "unknown"; nothing is filled in.
 
 Withdrawal deletes the `exports` log rows with the rest of the athlete's records. Zips already downloaded are outside the app; what happens to them is still an open question for the owner.

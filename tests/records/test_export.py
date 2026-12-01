@@ -160,3 +160,90 @@ def test_export_is_logged_and_listed(client, session):
     client.post(f"/api/sessions/{session['sid']}/export", json={})
     ex = client.get(f"/api/sessions/{session['sid']}/exports").json()["exports"]
     assert len(ex) == 1 and ex[0]["include_originals"] is False and len(ex[0]["record_sha256"]) == 64
+
+
+def test_record_says_missing_values_may_be_null_or_unknown(client, session):
+    _, rec = _unzip(client.post(f"/api/sessions/{session['sid']}/export", json={}))
+    assert "null" in rec["missing_values"] and '"unknown"' in rec["missing_values"]
+    failed = next(r for r in rec["recordings"][0]["pose_runs"] if r["pose_run_id"] == "run_0")
+    assert failed["pose_file"] is None and failed["pose_file_note"]
+
+
+def test_example_data_is_flagged_in_the_header(client, session):
+    _, rec = _unzip(client.post(f"/api/sessions/{session['sid']}/export", json={}))
+    assert rec["header"]["contains_example_data"] is False and rec["header"]["example_notice"] is None
+    doc = json.loads(session["pose_path"].read_text())
+    doc["is_example"] = True
+    session["pose_path"].write_text(json.dumps(doc))
+    _, rec = _unzip(client.post(f"/api/sessions/{session['sid']}/export", json={}))
+    assert rec["header"]["contains_example_data"] is True
+    assert rec["header"]["example_notice"].startswith("Example data, not a result")
+
+
+def test_a_comparison_with_another_session_says_so(client, session, db):
+    from backend.records.models import Comparison, Observation
+
+    other_sid = make_session(client, session["pid"])["id"]
+    other = Observation(session_id=other_sid, recording_id="rec_9", pose_run_id="run_9", frame_start=0, frame_end=0,
+                        region_status={}, notes="", created_by="coach-test")
+    db.add(other)
+    db.flush()
+    db.add(Comparison(participant_id=session["pid"], observation_a_id=session["obs"]["observation_id"],
+                      observation_b_id=other.id, comparability="not_established", differences=[], limitations="", notes="",
+                      created_by="coach-test"))
+    db.commit()
+    _, rec = _unzip(client.post(f"/api/sessions/{session['sid']}/export", json={}))
+    (c,) = rec["comparisons"]
+    assert list(c["outside_this_export"]) == ["observation_b"]
+    assert c["outside_this_export"]["observation_b"]["observation_id"] == other.id
+    assert "another session" in c["outside_this_export"]["observation_b"]["note"]
+
+
+def test_stale_temp_zips_are_swept_at_startup_and_on_withdrawal(tmp_path, monkeypatch):
+    import tempfile
+
+    from backend.records.export import sweep_temp_zips
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    mine = tmp_path / "posture-lab-export-p1-abc.zip"
+    theirs = tmp_path / "posture-lab-export-p2-def.zip"
+    unrelated = tmp_path / "upload-spool.bin"
+    for f in (mine, theirs, unrelated):
+        f.write_bytes(b"x")
+    assert sweep_temp_zips("p1") == 1
+    assert not mine.exists() and theirs.exists()
+    assert sweep_temp_zips() == 1
+    assert not theirs.exists() and unrelated.exists()
+
+
+def test_withdrawal_removes_the_athletes_leftover_zip(client, session, tmp_path, monkeypatch):
+    import tempfile
+
+    from backend.records.export import TEMP_PREFIX
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    left = tmp_path / f"{TEMP_PREFIX}{session['pid']}-interrupted.zip"
+    left.write_bytes(b"partial zip")
+    other = tmp_path / f"{TEMP_PREFIX}someone-else-x.zip"
+    other.write_bytes(b"another athlete")
+    code = client.post(
+        f"/api/participants/{session['pid']}/consent",
+        json={"adult_attested": "yes", "record": True, "process": True, "retain": True, "export": True},
+    ).json()["withdrawal_code"]
+    assert client.post("/api/withdraw", json={"code": code}).json()["deleted"] is True
+    assert not left.exists()
+    assert other.exists()
+
+
+def test_startup_sweeps_leftover_export_zips(env, monkeypatch):
+    import tempfile
+
+    from backend.main import create_app
+
+    monkeypatch.setattr(tempfile, "tempdir", None)
+    spool = env / "tmp"
+    spool.mkdir(parents=True)
+    left = spool / "posture-lab-export-p1-old.zip"
+    left.write_bytes(b"from before a restart")
+    create_app(create_tables=False)
+    assert not left.exists()
