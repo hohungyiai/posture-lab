@@ -163,6 +163,8 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
         </p>
       )}
 
+      {file && <TrackingNote file={file} goTo={goTo} />}
+
       {file && (
         <fieldset className="view-switch">
           <legend>View</legend>
@@ -264,6 +266,19 @@ function Workspace({ recordingId, file }: { recordingId: string; file: PoseFile 
             </span>
           </div>
 
+          {frame.subject_detected !== "yes" && (
+            <p className="notice notice-blocked" data-testid="not-found-on-frame">
+              {frame.subject_detected === "no"
+                ? "Athlete not found on this frame. Nothing is drawn for it."
+                : "This frame could not be decoded, so it was not checked for the athlete. Nothing is drawn for it."}
+            </p>
+          )}
+          {typeof frame.people_detected === "number" && frame.people_detected > 1 && (
+            <p className="notice notice-info" data-testid="several-on-frame">
+              {frame.people_detected} people found on this frame. Check that the skeleton is on the athlete.
+            </p>
+          )}
+
           <section aria-label="This frame">
             <dl className="facts">
               <dt>Athlete found on this frame</dt>
@@ -340,5 +355,53 @@ function Provenance({ file }: { file: PoseFile }) {
         </dd>
       </dl>
     </details>
+  );
+}
+
+/**
+ * How the athlete is followed (PR 10 review): by position, not identity. Lists
+ * the frames where the athlete was not found or not checked, and frames with
+ * several people, so a coach can jump to each one.
+ */
+function TrackingNote({ file, goTo }: { file: PoseFile; goTo: (i: number) => void }) {
+  const notFound = file.frames.map((f, i) => ({ f, i })).filter(({ f }) => f.subject_detected !== "yes");
+  const several = file.frames.map((f, i) => ({ f, i })).filter(({ f }) => typeof f.people_detected === "number" && f.people_detected > 1);
+  const chosen = file.subject?.selection === "coach_selected";
+  const jumpList = (items: { f: PoseFile["frames"][number]; i: number }[], testId: string) => (
+    <ul className="frame-list" data-testid={testId}>
+      {items.map(({ f, i }) => (
+        <li key={f.frame_index}>
+          <button type="button" className="link-button" onClick={() => goTo(i)}>
+            Frame {f.frame_index}
+          </button>
+          {f.subject_detected === "not_assessed" ? " (not decoded)" : ""}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section aria-label="How the athlete is followed" className="tracking-note">
+      {(chosen || several.length > 0) && (
+        <p className="notice notice-info" data-testid="followed-by-position">
+          The athlete is followed from frame to frame by position, not by identity. If someone else moves into the place the
+          athlete left, that person may be followed instead. Check the frames where more than one person was found.
+        </p>
+      )}
+      <p data-testid="not-found-count">
+        Athlete not found or not checked on {notFound.length} of {file.frames.length} frames.
+      </p>
+      {notFound.length > 0 && (
+        <details open={notFound.length <= 20}>
+          <summary>Frames without the athlete ({notFound.length})</summary>
+          {jumpList(notFound, "not-found-frames")}
+        </details>
+      )}
+      {several.length > 0 && (
+        <details>
+          <summary>Frames with more than one person ({several.length})</summary>
+          {jumpList(several, "several-frames")}
+        </details>
+      )}
+    </section>
   );
 }

@@ -97,3 +97,5 @@ main:has(.review) { max-width: 72rem; }
 .legend .key { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; }
 .legend .key-seen { background: var(--seen); }
 .legend .key-inferred { border: 2px dashed var(--inferred); box-sizing: border-box; }
+.frame-list { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; list-style: none; padding: 0; margin: 0.25rem 0; }
+.link-button { background: none; border: none; padding: 0; margin: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }

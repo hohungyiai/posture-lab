@@ -274,4 +274,31 @@ describe("Review workspace (stages 8 and 9)", () => {
     expect(screen.getByText(/no finished processing run yet/)).toBeInTheDocument();
     expect(screen.getByTestId("original-video")).toBeInTheDocument();
   });
+
+  it("says the athlete is followed by position and lists frames without the athlete (PR 10 review)", async () => {
+    const file = {
+      ...EXAMPLE,
+      subject: { selection: "coach_selected", frame_index: 0, person_index: 1, confirmed_by: "coach", confirmed_at: "" },
+      frames: EXAMPLE.frames.map((f: Record<string, unknown>, i: number) => (i === 0 ? { ...f, people_detected: 2 } : f)),
+    };
+    fakeApi(reviewRoutes(file));
+    renderAt("/recordings/rec_1/review?run=run_1");
+    expect(await screen.findByTestId("followed-by-position")).toHaveTextContent("followed from frame to frame by position, not by identity");
+    expect(screen.getByTestId("not-found-count")).toHaveTextContent("Athlete not found or not checked on 2 of 4 frames.");
+    expect(screen.getByTestId("several-on-frame")).toHaveTextContent("2 people found on this frame.");
+    const list = screen.getByTestId("not-found-frames");
+    expect(within(list).getByText("(not decoded)", { exact: false })).toBeInTheDocument();
+    await userEvent.click(within(list).getByRole("button", { name: "Frame 2" }));
+    expect(screen.getByTestId("frame-info")).toHaveTextContent("Frame 2 of 3");
+    expect(screen.getByTestId("not-found-on-frame")).toHaveTextContent("Athlete not found on this frame.");
+    expect(screen.getByTestId("overlay-2d").querySelectorAll("circle")).toHaveLength(0);
+  });
+
+  it("does not show the position note for a single person with no frame of several people", async () => {
+    fakeApi(reviewRoutes(EXAMPLE));
+    renderAt("/recordings/rec_1/review?run=run_1");
+    await screen.findByTestId("overlay-2d");
+    expect(screen.queryByTestId("followed-by-position")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("not-found-on-frame")).not.toBeInTheDocument();
+  });
 });
