@@ -253,3 +253,29 @@ class LandmarkCorrection(Base):
         UniqueConstraint("pose_run_id", "frame_index", "landmark_index", "version", name="uq_correction_version"),
         CheckConstraint("version >= 1", name="ck_correction_version"),
     )
+
+
+class Comparison(Base):
+    """Two observations placed side by side (spec stage 10, check 10.4).
+
+    Prototype 1 has no comparability rules, so `comparability` is always
+    `not_established` and no numeric difference is stored or shown.
+    """
+
+    __tablename__ = "comparisons"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    participant_id: Mapped[str] = mapped_column(ForeignKey("participants.id"), index=True)
+    observation_a_id: Mapped[str] = mapped_column(ForeignKey("observations.id"))
+    observation_b_id: Mapped[str] = mapped_column(ForeignKey("observations.id"))
+    comparability: Mapped[str] = mapped_column(String(32), default="not_established")
+    differences: Mapped[list] = mapped_column(JSON)
+    limitations: Mapped[str] = mapped_column(Text)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    __table_args__ = (
+        CheckConstraint("comparability = 'not_established'", name="ck_comparison_not_established"),
+        CheckConstraint("observation_a_id <> observation_b_id", name="ck_comparison_two_observations"),
+    )

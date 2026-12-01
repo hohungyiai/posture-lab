@@ -68,6 +68,7 @@ describe("Consent (stage 1)", () => {
     return fakeApi({
       "GET /participants/p1": p,
       "GET /participants/p1/sessions": [],
+      "GET /participants/p1/comparisons": { comparisons: [] },
       "GET /consent/form": CONSENT_FORM,
       ...extra,
     });
@@ -162,6 +163,7 @@ describe("Session (stage 2)", () => {
     return fakeApi({
       "GET /participants/p1": participant(),
       "GET /participants/p1/sessions": [],
+      "GET /participants/p1/comparisons": { comparisons: [] },
       "GET /sessions/options": SESSION_OPTIONS,
       ...extra,
     });
