@@ -1,0 +1,15 @@
+# Runs Posture Lab on the coach's own machine. Footage and pose data stay in the
+# local "data" volume; nothing is sent to an external service. The only outbound
+# request is the one-off model download, checked against its recorded SHA-256.
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - posture_lab_data:/data
+      - posture_lab_models:/models
+
+volumes:
+  posture_lab_data:
+  posture_lab_models:

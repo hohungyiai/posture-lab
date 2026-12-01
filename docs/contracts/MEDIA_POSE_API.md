@@ -1,0 +1,161 @@
+# Area A ↔ Area B contract: recordings and pose runs
+
+Status: **agreed in principle** between Area A (video in and pose) and Area B (app and journey) on 2026-12-01, through the coordinator. Field names may still change in Area A's pull requests 2 to 5; any change updates this file in the same pull request and is flagged to Area B. Area B's companion document is `docs/contracts/AREA_A_B_INTERFACE.md`.
+
+The pose output file is defined by `schemas/pose_run.schema.json`. An example file is `fixtures/examples/pose_run.example.json` (**Example data, not a result**).
+
+## 1. Layout and shared code
+
+| Thing | Owner | Notes |
+|---|---|---|
+| `pyproject.toml`, `docker-compose.yml`, `Dockerfile`, CI | Area A | |
+| `backend/main.py` | Area A | Mounts routers under `/api`: `backend.records.api:router` (Area B), `backend.media.api:router`, `backend.pose.api:router` (Area A). A router whose package does not exist yet is skipped. |
+| `backend/db.py` | Area A | Shared `Base`, `get_engine()`, `get_db()` dependency. One SQLite file. Both areas declare tables on this `Base`. |
+| `backend/records/` | Area B | Participants, consent, sessions, observations, comparisons, export, withdrawal. |
+| `backend/media/`, `backend/pose/`, `schemas/`, `fixtures/` | Area A | |
+
+## 2. Calls between the areas (Python)
+
+Area A calls Area B:
+
+- `backend.records.sessions.get_participant_id(db, session_id) -> str`, raising a not-found error for an unknown session.
+- `backend.records.consent.require_scope(db, participant_id, scope)` with scope `"record"` before an upload is stored and `"process"` before any processing (person detection, pose). It raises `ConsentBlocked(missing_scope, message)`, which the API returns as **403** with the message, which names the missing scope (check 1.3).
+
+Area B calls Area A:
+
+- Withdrawal: Area A registers a handler with `backend.records.withdrawal.register_handler(fn)`. `fn(db, participant_id, session_ids)` cancels queued and running pose runs and deletes originals, frames and pose files for those sessions. Consent is marked withdrawn before the handler runs, so the gate blocks new work meanwhile. The handler is idempotent.
+- `recordings.session_id` is a foreign key to `sessions.id`.
+
+## 3. HTTP API owned by Area A
+
+All paths are under `/api`. Errors use one shape:
+
+```json
+{"detail": {"code": "unsupported_codec", "message": "Plain-language reason.", "retry_possible": true}}
+```
+
+Consent blocks return 403 with `code: "consent_scope_missing"` and `missing_scope`.
+
+| Method and path | Purpose | Gate | Spec checks |
+|---|---|---|---|
+| `POST /sessions/{session_id}/recordings` | Upload one or more files (multipart field `files`). Returns one entry per file, each received or failed on its own. | record | 4.1 to 4.6 |
+| `GET /sessions/{session_id}/recordings` | List recordings in a session, failed ones included. | | 11.1, 11.2 |
+| `GET /recordings/{id}` | One recording: upload state, hash, metadata, intake, quality, level reached. | | 4.3, 5.x, 6.x |
+| `GET /recordings/{id}/original` | The original file, byte-for-byte, with HTTP range support for the video element. | | 4.2, 9.1 |
+| `GET /recordings/{id}/frames/{frame_index}` | JPEG of one decoded frame, for subject picking. Not stored. | process | 5.2 |
+| `GET /recordings/{id}/people?frame_index=N` | People detected on that frame, as boxes in pixels with an index. Nothing else about other people is stored. | process | 5.2 |
+| `POST /recordings/{id}/subject` | Body `{frame_index, person_index}`. Stores the subject choice with who and when. | process | 5.2, 5.4 |
+| `POST /recordings/{id}/process` | Starts a pose run. Refused with 409 while a subject choice is needed. | process | 7.x |
+| `GET /recordings/{id}/progress` | Progress of the latest pose run (same shape as below). | | 7.1 |
+| `GET /recordings/{id}/pose-runs` | All pose runs for the recording, oldest first. Re-processing adds a run; nothing is overwritten. | | 12.1 |
+| `GET /pose-runs/{id}` | One pose run: state, progress, stage results, provenance. | | 7.1 to 7.4 |
+| `GET /pose-runs/{id}/pose` | The pose output file (schema above). | | 8.x, 9.x, 12.3 |
+
+### 3.1 Upload response (`POST /sessions/{session_id}/recordings`, 207-style body with status 200)
+
+```json
+{
+  "recordings": [
+    {
+      "recording_id": "rec_…",
+      "original_filename": "clip1.mp4",
+      "upload": {"state": "received", "reason": null},
+      "review_possible": "not_assessed",
+      "relationship": "unknown"
+    },
+    {
+      "recording_id": null,
+      "original_filename": "broken.mov",
+      "upload": {"state": "failed", "reason": "The file could not be read as video.", "retry_possible": true},
+      "review_possible": "no",
+      "relationship": "unknown"
+    }
+  ],
+  "note": "Each file is reviewed on its own. Relationships between files are unknown."
+}
+```
+
+`upload.state` (received or failed) and `review_possible` (not_assessed, yes, no) are separate fields so the screen can show "Upload received" and "What can be reviewed" as two facts (4.5). A received upload starts as `not_assessed`.
+
+### 3.2 Recording (`GET /recordings/{id}`)
+
+```json
+{
+  "recording_id": "rec_…",
+  "session_id": "ses_…",
+  "original_filename": "clip1.mp4",
+  "created_by": "coach-1",
+  "created_at": "2026-12-01T10:00:00Z",
+  "upload": {"state": "received", "reason": null},
+  "original": {"sha256": "…64 hex…", "size_bytes": 1234567, "read_only": true},
+  "metadata": {
+    "container": "mov,mp4,m4a,3gp,3g2,mj2",
+    "codec": "h264",
+    "width_px": 1920,
+    "height_px": 1080,
+    "nominal_frame_rate": 29.97,
+    "duration_seconds": 12.4,
+    "frame_count_reported": "unknown",
+    "timestamp_source": "container_pts",
+    "creation_time": "unknown",
+    "device_make": "unknown",
+    "device_model": "unknown",
+    "lens": "unknown"
+  },
+  "relationship": "unknown",
+  "relationship_statement": null,
+  "intake": {
+    "state": "not_assessed",
+    "people_detected": "not_assessed",
+    "subject": null
+  },
+  "quality": null,
+  "level_reached": "not_assessed",
+  "level_reason": null,
+  "spatial_status": "not required for this output",
+  "timing_status": "unavailable",
+  "latest_pose_run_id": null
+}
+```
+
+Rules:
+- Any metadata value that could not be read is the string `"unknown"`, never 0, null or a default (4.3).
+- `level_reached` is `not_assessed`, `basic` or `stored_only`, with `level_reason` in plain words when it is `stored_only` (5.1, 6.1). Enhanced and Research never appear.
+- `spatial_status` and `timing_status` use the six labels of check 6.2.
+- `quality` (filled in PR 3) lists: decodable, subject detected, share of frames with the subject detected, per-region share of frames seen / inferred / unavailable, resolution and frame rate as read, and every cut-off used, each named and labelled `engineering_default: true, validated_threshold: false` (6.4). There is no overall pass/fail field (6.3).
+
+### 3.3 Pose run (`GET /pose-runs/{id}`, also `GET /recordings/{id}/progress`)
+
+```json
+{
+  "pose_run_id": "run_…",
+  "recording_id": "rec_…",
+  "state": "queued | running | complete | failed | cancelled",
+  "frames_done": 120,
+  "frames_total": 372,
+  "frames_total_source": "decoded_count | container_reported | unknown",
+  "stages": {
+    "pose_2d": {"state": "complete", "reason": null},
+    "pose_3d_estimated": {"state": "failed", "reason": "Plain-language reason."}
+  },
+  "failure_reason": null,
+  "provenance": {"model_name": "…", "model_version": "…", "model_file_sha256": "…", "code_version": "…", "parameters": {}},
+  "created_by": "coach-1",
+  "created_at": "…",
+  "finished_at": null
+}
+```
+
+- `frames_done` counts frames actually processed (7.1). If the total is not known in advance, `frames_total` is `"unknown"` and the screen shows a count, not a bar.
+- A failed run never hides the original or earlier runs (7.2). A failed estimated 3D stage leaves 2D available (7.3).
+
+## 4. Status vocabulary used across both areas
+
+| Field | Values |
+|---|---|
+| Landmark and region status | `seen`, `inferred`, `unavailable` |
+| Recording and file relationship | `unknown` (only value in Prototype 1) |
+| Level reached | `not_assessed`, `basic`, `stored_only` |
+| Spatial and timing status | `not required for this output`, `unavailable`, `provided but unverified`, `verified for stated conditions`, `invalidated`, `ambiguous` |
+
+Model scores (visibility, presence) are raw model scores. Area B shows them, if at all, labelled as raw model scores, never as accuracy, confidence in correctness or certainty (NEVER_CLAIM N6).

@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System libraries for MediaPipe
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgles2 ffmpeg
+      - name: Install
+        run: pip install -e '.[test]'
+      - name: Tests
+        run: pytest -q
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t posture-lab-api .

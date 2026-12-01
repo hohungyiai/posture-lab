@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hohungyiai/posture-lab/schemas/pose_run.schema.json",
+  "title": "Posture Lab pose output file (one per PoseRun)",
+  "description": "Derived pose data for one recording from one model version. Shared contract between Area A (writes) and Area B (reads). 2D positions are model estimates in pixels of the original frame. 3D positions are estimated by a single-camera model and are not measurements. Model scores are raw model outputs and are never accuracy, probability of correctness or certainty.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "is_example",
+    "pose_run_id",
+    "recording_id",
+    "created_at",
+    "created_by",
+    "source",
+    "video",
+    "provenance",
+    "status_rules",
+    "subject",
+    "coordinate_frames",
+    "landmark_names",
+    "regions",
+    "stages",
+    "frames"
+  ],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "is_example": {
+      "type": "boolean",
+      "description": "true for hand-written or synthetic files. Any screen showing such a file must carry the label in example_notice."
+    },
+    "example_notice": { "const": "Example data, not a result" },
+    "pose_run_id": { "type": "string", "minLength": 1 },
+    "recording_id": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "created_by": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["original_sha256"],
+      "properties": {
+        "original_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "original_filename": { "type": "string" }
+      }
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width_px", "height_px", "frames_total", "time_base"],
+      "properties": {
+        "width_px": { "type": "integer", "minimum": 1 },
+        "height_px": { "type": "integer", "minimum": 1 },
+        "frames_total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of frames the decoder produced, which is the length of frames[]."
+        },
+        "time_base": {
+          "type": "string",
+          "pattern": "^[0-9]+/[0-9]+$",
+          "description": "Stream time base; pts * time_base = presentation time in seconds."
+        },
+        "nominal_frame_rate": { "$ref": "#/$defs/numberOrUnknown" }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_name", "model_version", "model_file_sha256", "runtime", "code_version", "parameters"],
+      "properties": {
+        "model_name": { "type": "string" },
+        "model_version": { "type": "string" },
+        "model_file_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+        },
+        "code_version": {
+          "type": "string",
+          "description": "Git commit of the processing code, or \"unknown\" if it could not be read."
+        },
+        "parameters": { "type": "object" }
+      }
+    },
+    "status_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visibility_cutoff", "presence_cutoff", "landmark_rule", "region_rule", "engineering_default", "validated_threshold"],
+      "description": "How per-landmark and per-region status were set. The cut-offs are engineering defaults, not validated thresholds.",
+      "properties": {
+        "visibility_cutoff": { "type": "number", "minimum": 0, "maximum": 1 },
+        "presence_cutoff": { "type": "number", "minimum": 0, "maximum": 1 },
+        "landmark_rule": { "type": "string" },
+        "region_rule": { "type": "string" },
+        "engineering_default": { "const": true },
+        "validated_threshold": { "const": false }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selection"],
+      "description": "Who the landmarks belong to. Landmarks of other people are never stored.",
+      "properties": {
+        "selection": { "enum": ["single_person_detected", "coach_selected", "none_detected"] },
+        "frame_index": { "type": "integer", "minimum": 0 },
+        "person_index": { "type": "integer", "minimum": 0 },
+        "confirmed_by": { "type": "string" },
+        "confirmed_at": { "type": "string", "format": "date-time" }
+      },
+      "if": { "properties": { "selection": { "const": "coach_selected" } } },
+      "then": { "required": ["frame_index", "person_index", "confirmed_by", "confirmed_at"] }
+    },
+    "coordinate_frames": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["landmarks_2d", "landmarks_3d_estimated"],
+      "properties": {
+        "landmarks_2d": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units", "origin", "x_axis", "y_axis"],
+          "properties": {
+            "units": { "const": "px" },
+            "origin": { "const": "top-left corner of the original frame" },
+            "x_axis": { "const": "right" },
+            "y_axis": { "const": "down" }
+          }
+        },
+        "landmarks_3d_estimated": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["units", "origin", "convention", "validated", "note"],
+          "properties": {
+            "units": { "const": "model output units, not established as metric" },
+            "origin": { "const": "model's own origin, approximately the centre of the hips" },
+            "convention": { "type": "string" },
+            "validated": { "const": false },
+            "note": { "const": "Estimated by a single-camera model. Not a measurement." }
+          }
+        }
+      }
+    },
+    "landmark_names": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "description": "Index i in every landmarks array refers to landmark_names[i]."
+    },
+    "regions": {
+      "type": "object",
+      "description": "Body region name to the landmark indices that make it up.",
+      "required": ["head", "trunk", "left_arm", "right_arm", "left_leg", "right_leg"],
+      "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 1 }
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pose_2d", "pose_3d_estimated"],
+      "properties": {
+        "pose_2d": { "$ref": "#/$defs/stage" },
+        "pose_3d_estimated": { "$ref": "#/$defs/stage" }
+      }
+    },
+    "frames": { "type": "array", "items": { "$ref": "#/$defs/frame" } }
+  },
+  "if": { "properties": { "is_example": { "const": true } } },
+  "then": { "required": ["example_notice"] },
+  "$defs": {
+    "numberOrUnknown": {
+      "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "const": "unknown" }]
+    },
+    "status": {
+      "enum": ["seen", "inferred", "unavailable"],
+      "description": "seen: the model placed it and reports it visible. inferred: the model placed it but it is hidden, low-visibility or outside the frame; draw in a distinct style. unavailable: not placed; never drawn."
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason"],
+      "properties": {
+        "state": { "enum": ["complete", "failed", "not_run"] },
+        "reason": {
+          "type": ["string", "null"],
+          "description": "Plain-language reason, required when state is failed or not_run."
+        }
+      },
+      "if": { "properties": { "state": { "enum": ["failed", "not_run"] } } },
+      "then": { "properties": { "reason": { "type": "string", "minLength": 1 } } }
+    },
+    "rawModelScores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visibility", "presence"],
+      "description": "Raw model scores, stored as the model gave them. Not accuracy, not probability of correctness, not certainty.",
+      "properties": {
+        "visibility": { "type": ["number", "null"] },
+        "presence": { "type": ["number", "null"] }
+      }
+    },
+    "landmark2d": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "status", "x_px", "y_px", "raw_model_scores", "model_raw"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "status": { "$ref": "#/$defs/status" },
+        "x_px": { "type": ["number", "null"] },
+        "y_px": { "type": ["number", "null"] },
+        "raw_model_scores": { "$ref": "#/$defs/rawModelScores" },
+        "model_raw": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x_norm", "y_norm", "z_norm"],
+          "description": "Unfiltered model output in normalised image coordinates. Kept for provenance and correction history (8.5). Not for display.",
+          "properties": {
+            "x_norm": { "type": ["number", "null"] },
+            "y_norm": { "type": ["number", "null"] },
+            "z_norm": { "type": ["number", "null"] }
+          }
+        }
+      },
+      "if": { "properties": { "status": { "const": "unavailable" } } },
+      "then": { "properties": { "x_px": { "type": "null" }, "y_px": { "type": "null" } } },
+      "else": { "properties": { "x_px": { "type": "number" }, "y_px": { "type": "number" } } }
+    },
+    "landmark3d": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "status", "x", "y", "z", "model_raw"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "status": { "$ref": "#/$defs/status" },
+        "x": { "type": ["number", "null"] },
+        "y": { "type": ["number", "null"] },
+        "z": { "type": ["number", "null"] },
+        "model_raw": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "z"],
+          "description": "Unfiltered model output. Not for display.",
+          "properties": {
+            "x": { "type": ["number", "null"] },
+            "y": { "type": ["number", "null"] },
+            "z": { "type": ["number", "null"] }
+          }
+        }
+      },
+      "if": { "properties": { "status": { "const": "unavailable" } } },
+      "then": { "properties": { "x": { "type": "null" }, "y": { "type": "null" }, "z": { "type": "null" } } },
+      "else": { "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } } }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_index",
+        "pts",
+        "pts_seconds",
+        "decoded",
+        "subject_detected",
+        "people_detected",
+        "landmarks_2d",
+        "landmarks_3d_estimated",
+        "region_status",
+        "failure_reason"
+      ],
+      "properties": {
+        "frame_index": { "type": "integer", "minimum": 0 },
+        "pts": { "type": ["integer", "null"], "description": "Presentation timestamp in time_base units; null if the container gave none." },
+        "pts_seconds": { "type": ["number", "null"] },
+        "decoded": { "type": "boolean" },
+        "subject_detected": { "enum": ["yes", "no", "not_assessed"] },
+        "people_detected": { "type": ["integer", "null"], "minimum": 0, "description": "Count only. Other people's landmarks are not stored." },
+        "landmarks_2d": {
+          "oneOf": [{ "type": "null" }, { "type": "array", "items": { "$ref": "#/$defs/landmark2d" } }]
+        },
+        "landmarks_3d_estimated": {
+          "oneOf": [{ "type": "null" }, { "type": "array", "items": { "$ref": "#/$defs/landmark3d" } }]
+        },
+        "region_status": {
+          "type": "object",
+          "description": "Region name (keys of top-level regions) to status. Every region is listed on every frame.",
+          "additionalProperties": { "$ref": "#/$defs/status" }
+        },
+        "failure_reason": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "subject_detected": { "const": "yes" } } },
+          "then": { "properties": { "landmarks_2d": { "type": "array" } } },
+          "else": { "properties": { "landmarks_2d": { "type": "null" }, "landmarks_3d_estimated": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "decoded": { "const": false } } },
+          "then": {
+            "properties": {
+              "subject_detected": { "const": "not_assessed" },
+              "failure_reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
