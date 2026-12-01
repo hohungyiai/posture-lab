@@ -114,6 +114,10 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
         from backend.records.pose_source import forget_cached_files
 
         forget_cached_files()
+        # Zips left by an interrupted download hold this athlete's records too.
+        from backend.records.export import sweep_temp_zips
+
+        sweep_temp_zips(pid)
     except Exception:  # noqa: BLE001 - e.g. rows that still reference these sessions
         log.exception("deleting Area B rows did not finish; deletion stays pending")
         db.rollback()

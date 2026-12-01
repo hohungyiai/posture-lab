@@ -161,3 +161,10 @@ EXPORT_CORRECTIONS_NOTE = (
 )
 EXPORT_3D_NOTE = "Estimated 3D from a single camera, in the model's own units. Not a measurement."
 EXPORT_NO_POSE_FILE = "This processing run has no pose file, so none is included."
+
+EXPORT_MISSING_VALUES = (
+    'A value that could not be read or does not exist is either null or the string "unknown". '
+    "Nothing is filled in or estimated."
+)
+EXPORT_EXAMPLE_NOTICE = "Example data, not a result. One or more pose files in this export are example data."
+EXPORT_OTHER_SESSION = "This observation belongs to another session of the same athlete, so it is not in this export."
