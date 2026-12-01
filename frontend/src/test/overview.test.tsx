@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -166,7 +166,12 @@ describe("Comparison (stage 10)", () => {
     expect(await within(boxA).findByTestId("skeleton-A")).toBeInTheDocument();
     expect(await within(boxB).findByTestId("skeleton-B")).toBeInTheDocument();
     expect(within(boxA).queryByTestId("skeleton-B")).toBeNull();
-    expect(within(boxA).getByRole("img", { name: "Frame 1 of the original video" })).toHaveAttribute("src", "/api/recordings/rec_1/frames/1");
+    const img = within(boxA).getByRole("img", { name: "Frame 1 of the original video" });
+    expect(img).toHaveAttribute("src", "/api/recordings/rec_1/frames/1");
+    // Frame images need "process" consent; if refused, the skeleton stays on a blank frame.
+    fireEvent.error(img);
+    expect(within(boxA).getByTestId("no-image-A")).toBeInTheDocument();
+    expect(within(boxA).getByTestId("skeleton-A")).toBeInTheDocument();
 
     const table = screen.getByTestId("differences");
     expect(within(table).getByRole("row", { name: /Session date 2026-11-02 unknown Unknown/ })).toBeInTheDocument();
