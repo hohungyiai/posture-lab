@@ -12,6 +12,7 @@ Rule: this table lists direct dependencies (those named in `pyproject.toml`). Th
 | uvicorn | 0.55.0 | BSD-3-Clause | PyPI | Area A PR 1 | API server |
 | python-multipart | 0.0.20 | Apache-2.0 | PyPI | Area A PR 1 | File upload parsing |
 | SQLAlchemy | 2.0.41 | MIT | PyPI | Area A PR 1 | Shared database base |
+| pydantic | 2.14.4 | MIT | PyPI | Area B PR 1 | Request validation in backend/records (imported directly) |
 | av (PyAV) | 19.0.2 | BSD-3-Clause (PyAV code); bundled libraries: see note below | PyPI | Area A PR 1 | Video decoding and metadata. See "PyAV bundled libraries" below. |
 | numpy | 2.2.6 | BSD-3-Clause | PyPI | Area A PR 1 | Frame arrays |
 | mediapipe | 1.2.3 | Apache-2.0 | PyPI | Area A PR 1 | Pose Landmarker runtime. On Linux it needs the system library libEGL (package `libegl1`). |

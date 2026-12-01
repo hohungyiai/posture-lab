@@ -1,0 +1,117 @@
+"""Athlete withdrawal (W.1, W.2).
+
+Order matters: consent is marked withdrawn and committed first, so the consent
+gate blocks every store, process, review and export call while deletion runs.
+Then Area A's handlers stop jobs and delete files, then Area B rows go, and a
+non-identifying log entry stays.
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
+
+from backend.records import consent
+from backend.records.models import AuditEvent, ConsentRecord, Participant, WithdrawalLog
+from backend.records.timeutil import utcnow
+
+log = logging.getLogger(__name__)
+
+WITHDRAWAL_ACTOR = "athlete via withdrawal code"
+
+# fn(db, participant_id, session_ids). Must be idempotent: a pending deletion is retried.
+Handler = Callable[[Session, str, list[str]], None]
+_handlers: list[Handler] = []
+
+
+def register_handler(fn: Handler) -> Handler:
+    if fn not in _handlers:
+        _handlers.append(fn)
+    return fn
+
+
+def clear_handlers() -> None:
+    """For tests."""
+    _handlers.clear()
+
+
+@dataclass
+class WithdrawalResult:
+    completed: bool
+
+
+def _mark_withdrawn(db: Session, participant: Participant) -> None:
+    latest = consent.latest_consent(participant)
+    if latest is not None and latest.status != "withdrawn":
+        # A new version records the withdrawal; earlier versions are not changed.
+        participant.consents.append(
+            ConsentRecord(
+                participant_id=participant.id,
+                version=latest.version + 1,
+                basis=latest.basis,
+                asserted_by=latest.asserted_by,
+                asserted_at=latest.asserted_at,
+                scope_record=latest.scope_record,
+                scope_process=latest.scope_process,
+                scope_retain=latest.scope_retain,
+                scope_export=latest.scope_export,
+                basis_note=latest.basis_note,
+                adult_attested=latest.adult_attested,
+                athlete_confirmed=False,
+                withdrawal_code_id=latest.withdrawal_code_id,
+                status="withdrawn",
+                created_by=WITHDRAWAL_ACTOR,
+            )
+        )
+    participant.deletion_pending = True
+    if participant.withdrawal_log_id is None:
+        entry = WithdrawalLog(created_by=WITHDRAWAL_ACTOR)
+        db.add(entry)
+        db.flush()
+        participant.withdrawal_log_id = entry.id
+    db.commit()
+
+
+def _delete(db: Session, participant: Participant) -> WithdrawalResult:
+    session_ids = [s.id for s in participant.sessions]
+    pid = participant.id
+    log_id = participant.withdrawal_log_id
+    try:
+        for fn in list(_handlers):
+            fn(db, pid, session_ids)
+    except Exception:  # noqa: BLE001 - any handler failure leaves deletion pending
+        log.exception("withdrawal handler did not finish; deletion stays pending")
+        db.rollback()
+        return WithdrawalResult(completed=False)
+
+    db.execute(delete(AuditEvent).where(AuditEvent.participant_id == pid))
+    db.delete(participant)
+    entry = db.get(WithdrawalLog, log_id) if log_id else None
+    if entry is not None:
+        entry.outcome = "deleted"
+        entry.deletion_completed_at = utcnow()
+    db.commit()
+    return WithdrawalResult(completed=True)
+
+
+def withdraw_by_code(db: Session, code: str) -> WithdrawalResult | None:
+    """Return None if the code is not recognised."""
+    participant = consent.find_participant_by_code(db, code)
+    if participant is None:
+        return None
+    _mark_withdrawn(db, participant)
+    return _delete(db, participant)
+
+
+def retry_pending(db: Session) -> int:
+    """Retry deletion for every withdrawn participant still pending. Returns how many finished."""
+    from sqlalchemy import select
+
+    done = 0
+    for participant in db.scalars(select(Participant).where(Participant.deletion_pending)).all():
+        if _delete(db, participant).completed:
+            done += 1
+    return done
