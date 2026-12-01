@@ -389,8 +389,8 @@ function Workspace({
                 Show the model's output only (hide points moved by the coach)
               </label>
               <p className="hint legend">
-                <span className="key key-moved" aria-hidden="true" /> Square: a point the coach moved. The model's own output is kept
-                and is shown when the box above is ticked.
+                <span className="key key-moved" aria-hidden="true" /> Square: a point the coach moved, with dotted yellow lines to it. The
+                model's own output is kept and is shown when the box above is ticked.
               </p>
               <MovePointPanel
                 runId={runId!}

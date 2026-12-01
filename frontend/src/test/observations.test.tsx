@@ -184,6 +184,11 @@ describe("Moving a point (8.5)", () => {
       return el!;
     });
     expect(moved.tagName.toLowerCase()).toBe("rect");
+    // Lines to the moved point are drawn in the moved style, never the model's (left elbow 13 to left wrist 15).
+    const toMoved = Array.from(overlay.querySelectorAll("line")).filter((l) => l.getAttribute("x2") === "700" || l.getAttribute("x1") === "700");
+    expect(toMoved.length).toBeGreaterThan(0);
+    for (const l of toMoved) expect(l).toHaveClass("bone-moved");
+    expect(overlay.querySelectorAll("line.bone-moved")).toHaveLength(toMoved.length);
     expect(Number(moved.getAttribute("x")) + Number(moved.getAttribute("width")) / 2).toBeCloseTo(700, 5);
     expect(screen.getByTestId("moves-on-frame")).toHaveTextContent("left wrist, version 1: moved by coach-1");
     expect(screen.getByTestId("moves-on-frame")).toHaveTextContent("The model's output (inferred) is kept.");
@@ -193,6 +198,7 @@ describe("Moving a point (8.5)", () => {
     expect(back.tagName.toLowerCase()).toBe("circle");
     expect(back).toHaveAttribute("cx", "742.4");
     expect(back).toHaveClass("point-inferred");
+    expect(screen.getByTestId("overlay-2d").querySelectorAll("line.bone-moved")).toHaveLength(0);
   });
 
   it("shows moves saved earlier, latest version only, on their frame only", async () => {

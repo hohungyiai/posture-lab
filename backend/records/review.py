@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.config import current_user
@@ -73,7 +74,9 @@ def _frame(doc: dict[str, Any], index: int) -> dict[str, Any]:
     for f in frames:
         if f.get("frame_index") == index:
             return f
-    raise _fail(422, "frame_not_found", copy.FRAME_NOT_FOUND.format(frame=index, last=len(frames) - 1))
+    first = frames[0].get("frame_index") if frames else "none"
+    last = frames[-1].get("frame_index") if frames else "none"
+    raise _fail(422, "frame_not_found", copy.FRAME_NOT_FOUND.format(frame=index, first=first, last=last))
 
 
 def _region_summary(doc: dict[str, Any], start: int, end: int) -> dict[str, Any]:
@@ -89,7 +92,9 @@ def _region_summary(doc: dict[str, Any], start: int, end: int) -> dict[str, Any]
         "at_start": dict(_frame(doc, start).get("region_status") or {}),
         "frames_in_range": len(frames),
         "counts_by_region": counts,
-        "frames_without_athlete": sum(1 for f in frames if f.get("subject_detected") != "yes"),
+        # Kept apart (N8): "no" was checked and not found; "not_assessed" was never checked.
+        "frames_without_athlete": sum(1 for f in frames if f.get("subject_detected") == "no"),
+        "frames_not_checked": sum(1 for f in frames if f.get("subject_detected") not in ("yes", "no")),
     }
 
 
@@ -196,6 +201,17 @@ def list_observations(recording_id: str, db: Session = Depends(get_db)) -> dict[
     return {"observations": [_obs_out(o) for o in rows]}
 
 
+def _next_version(db: Session, pose_run_id: str, frame_index: int, landmark_index: int) -> int:
+    latest = db.scalar(
+        select(func.max(LandmarkCorrection.version)).where(
+            LandmarkCorrection.pose_run_id == pose_run_id,
+            LandmarkCorrection.frame_index == frame_index,
+            LandmarkCorrection.landmark_index == landmark_index,
+        )
+    )
+    return (latest or 0) + 1
+
+
 class CorrectionIn(BaseModel):
     pose_run_id: str
     frame_index: int = Field(ge=0)
@@ -230,16 +246,7 @@ def create_correction(
     ):
         raise _fail(422, "position_outside_frame", copy.POSITION_OUTSIDE_FRAME)
 
-    version = (
-        db.scalar(
-            select(func.max(LandmarkCorrection.version)).where(
-                LandmarkCorrection.pose_run_id == ref.pose_run_id,
-                LandmarkCorrection.frame_index == body.frame_index,
-                LandmarkCorrection.landmark_index == body.landmark_index,
-            )
-        )
-        or 0
-    ) + 1
+    version = _next_version(db, ref.pose_run_id, body.frame_index, body.landmark_index)
     corr = LandmarkCorrection(
         session_id=ref.session_id,
         recording_id=ref.recording_id,
@@ -255,7 +262,12 @@ def create_correction(
         created_by=user,
     )
     db.add(corr)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        # Two saves for the same point at once: the second loses the version number.
+        db.rollback()
+        raise _fail(409, "move_clashed", copy.MOVE_CLASHED) from exc
     audit.record(
         db,
         actor=user,

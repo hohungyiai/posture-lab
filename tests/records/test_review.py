@@ -49,7 +49,9 @@ def test_observation_range_counts_region_status_and_missing_athlete(client, setu
     o = client.post("/api/observations", json={"pose_run_id": "run_1", "frame_start": 0, "frame_end": 3}).json()
     rs = o["region_status"]
     assert rs["frames_in_range"] == 4
-    assert rs["frames_without_athlete"] == 2
+    # Frame 2 was checked and had no athlete; frame 3 was not decoded, so never checked.
+    assert rs["frames_without_athlete"] == 1
+    assert rs["frames_not_checked"] == 1
     assert rs["counts_by_region"]["left_leg"] == {"seen": 1, "inferred": 0, "unavailable": 3}
     assert o["pts_seconds_end"] == pytest.approx(0.1001)
 
@@ -145,3 +147,30 @@ def test_reads_blocked_after_withdrawal_while_deletion_pending(client, setup):
     assert d["reason"] == "withdrawn"
     d = client.get("/api/pose-runs/run_1/corrections").json()["detail"]
     assert d["reason"] == "withdrawn"
+
+
+def test_frame_not_found_names_the_runs_frame_numbers(client, setup):
+    d = client.post("/api/observations", json={"pose_run_id": "run_1", "frame_start": 9}).json()["detail"]
+    assert "frames 0 to 3" in d["message"]
+
+
+def test_clashing_move_versions_return_409(client, setup, monkeypatch):
+    from backend.records import review as review_mod
+
+    body = {"pose_run_id": "run_1", "frame_index": 1, "landmark_index": 0, "x_px": 5.0, "y_px": 5.0}
+    assert client.post("/api/corrections", json=body).status_code == 201
+    # A second save that counted versions before the first one committed.
+    monkeypatch.setattr(review_mod, "_next_version", lambda *a: 1)
+    r = client.post("/api/corrections", json=body)
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "move_clashed"
+
+
+def test_withdrawal_drops_cached_pose_files(client, setup):
+    from backend.records.pose_source import _read
+
+    client.post("/api/observations", json={"pose_run_id": "run_1", "frame_start": 0})
+    assert _read.cache_info().currsize >= 1
+    code = client.post(f"/api/participants/{setup['pid']}/consent", json={"adult_attested": "yes", "record": True, "process": True, "retain": True, "export": True}).json()["withdrawal_code"]
+    assert client.post("/api/withdraw", json={"code": code}).json()["deleted"] is True
+    assert _read.cache_info().currsize == 0

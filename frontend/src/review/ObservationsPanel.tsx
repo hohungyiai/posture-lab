@@ -125,7 +125,7 @@ export function ObservationsPanel({
               <p className="hint">
                 At the start frame: {regionsText(o) || "no region status recorded"}.
                 {o.region_status.frames_in_range > 1 &&
-                  ` Athlete not found or not checked on ${o.region_status.frames_without_athlete} of ${o.region_status.frames_in_range} frames in the range.`}{" "}
+                  ` Athlete not found on ${o.region_status.frames_without_athlete} of ${o.region_status.frames_in_range} frames in the range; not checked on ${o.region_status.frames_not_checked ?? "an unknown number of"}.`}{" "}
                 Saved by {o.created_by}, {o.created_at.slice(0, 16).replace("T", " ")}.
               </p>
             </li>

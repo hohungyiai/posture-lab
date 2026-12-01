@@ -104,3 +104,4 @@ main:has(.review) { max-width: 72rem; }
 .video-wrap .overlay.picking { pointer-events: auto; cursor: crosshair; }
 .obs-list li { margin: 0.5rem 0; }
 .obs-notes { margin: 0.25rem 0; white-space: pre-wrap; }
+.bone-moved, .overlay .bone-moved { stroke: #ffd400; stroke-dasharray: 1 3; stroke-linecap: round; stroke-width: 3; filter: drop-shadow(0 0 1px #000); }

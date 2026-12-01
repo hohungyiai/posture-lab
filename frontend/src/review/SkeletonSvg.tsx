@@ -4,6 +4,7 @@ import { bonesFor, type DrawnPoint } from "./skeleton";
 /**
  * Draws points and lines in the given viewBox. Seen points are solid dots,
  * inferred points are hollow dashed rings with dashed lines (check 8.4).
+ * Points the coach moved are squares, and lines touching them are dotted yellow.
  * Unavailable points never reach this component.
  */
 export function SkeletonSvg({
@@ -45,14 +46,16 @@ export function SkeletonSvg({
       data-testid={testId}
       onClick={pick}
     >
-      {bonesFor(points).map(({ a, b, inferred }) => (
+      {bonesFor(points).map(({ a, b, inferred, moved }) => (
         <line
           key={`${a.index}-${b.index}`}
           x1={a.x}
           y1={a.y}
           x2={b.x}
           y2={b.y}
-          className={inferred ? "bone bone-inferred" : "bone bone-seen"}
+          // A line touching a coach-moved point is not the model's: drawn in the moved style.
+          className={moved ? "bone bone-moved" : inferred ? "bone bone-inferred" : "bone bone-seen"}
+          data-moved={moved ? "true" : undefined}
           vectorEffect="non-scaling-stroke"
         />
       ))}

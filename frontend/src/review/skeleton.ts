@@ -67,11 +67,12 @@ export function drawable3d(frame: PoseFrame | undefined, view: View3D): DrawnPoi
 /** A line is drawn only when both ends are drawn; it is styled inferred if either end is. */
 export function bonesFor(points: DrawnPoint[]) {
   const byIndex = new Map(points.map((p) => [p.index, p]));
-  const out: { a: DrawnPoint; b: DrawnPoint; inferred: boolean }[] = [];
+  const out: { a: DrawnPoint; b: DrawnPoint; inferred: boolean; moved: boolean }[] = [];
   for (const [i, j] of BONES) {
     const a = byIndex.get(i);
     const b = byIndex.get(j);
-    if (a && b) out.push({ a, b, inferred: a.status === "inferred" || b.status === "inferred" });
+    if (a && b)
+      out.push({ a, b, inferred: a.status === "inferred" || b.status === "inferred", moved: Boolean(a.moved || b.moved) });
   }
   return out;
 }

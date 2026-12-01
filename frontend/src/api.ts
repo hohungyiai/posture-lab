@@ -331,6 +331,7 @@ export interface Observation {
     frames_in_range: number;
     counts_by_region: Partial<Record<Region, Record<LandmarkStatus, number>>>;
     frames_without_athlete: number;
+    frames_not_checked?: number;
   };
   notes: string;
   created_by: string;

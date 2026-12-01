@@ -50,7 +50,8 @@ def get_pose_lookup() -> PoseLookup:
     return area_a_lookup
 
 
-@lru_cache(maxsize=8)
+# Pose files for long recordings can be large, so only the last few are kept parsed.
+@lru_cache(maxsize=2)
 def _read(path: str, mtime_ns: int) -> dict[str, Any]:
     return json.loads(Path(path).read_text())
 
@@ -63,3 +64,8 @@ def read_pose_file(ref: PoseRunRef) -> dict[str, Any] | None:
     if not p.exists():
         return None
     return _read(str(p), p.stat().st_mtime_ns)
+
+
+def forget_cached_files() -> None:
+    """Drop every parsed pose file held in memory. Called on withdrawal."""
+    _read.cache_clear()
