@@ -60,6 +60,7 @@ BANNED: dict[str, list[str]] = {
 ALLOWED_PHRASES: dict[str, str] = {
     "raw model score": "N6 requires model scores to be labelled exactly this way",
     "not a validated measurement": "check 12.6 requires this disclaimer",
+    "not a validated threshold": "check 6.4 requires every cut-off to be labelled this way",
     "athlete's own consent": (
         "used only in the Research level reason, saying Research needs it and this "
         "prototype does not have it (N10 forbids claiming it, not naming its absence)"

@@ -47,6 +47,7 @@ def test_checker_catches_banned_wording(text):
         "Download the notice",
         "Correction saved as a new version",
         "x_px",
+        "An engineering default, not a validated threshold",
         "2D landmarks in pixels of the original frame",
     ],
 )
