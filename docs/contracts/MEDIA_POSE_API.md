@@ -10,7 +10,8 @@ The pose output file is defined by `schemas/pose_run.schema.json`. An example fi
 |---|---|---|
 | `pyproject.toml`, `docker-compose.yml`, `Dockerfile`, CI | Area A | |
 | `backend/main.py` | Area A | Mounts routers under `/api`: `backend.records.api:router` (Area B), `backend.media.api:router`, `backend.pose.api:router` (Area A). A router whose package does not exist yet is skipped. |
-| `backend/db.py` | Area A | Shared `Base`, `get_engine()`, `get_db()` dependency. One SQLite file. Both areas declare tables on this `Base`. |
+| `backend/db.py` | Area A | Shared `Base`, `get_engine()`, `get_db()` dependency. One SQLite file. Both areas declare tables on this `Base`. `create_app()` creates the tables at start-up, after every router is imported, so both areas' models are registered. A table whose foreign-key target is not present yet is skipped and logged. |
+| `backend/config.py` | Area A | `current_user()`: who is acting, for `created_by` on every row in both areas. Reads `POSTURE_LAB_USER`; records `"unknown"` if it is not set. |
 | `backend/records/` | Area B | Participants, consent, sessions, observations, comparisons, export, withdrawal. |
 | `backend/media/`, `backend/pose/`, `schemas/`, `fixtures/` | Area A | |
 
@@ -18,8 +19,9 @@ The pose output file is defined by `schemas/pose_run.schema.json`. An example fi
 
 Area A calls Area B:
 
-- `backend.records.sessions.get_participant_id(db, session_id) -> str`, raising a not-found error for an unknown session.
-- `backend.records.consent.require_scope(db, participant_id, scope)` with scope `"record"` before an upload is stored and `"process"` before any processing (person detection, pose). It raises `ConsentBlocked(missing_scope, message)`, which the API returns as **403** with the message, which names the missing scope (check 1.3).
+- `backend.records.sessions.get_participant_id(db, session_id) -> str`, raising a `LookupError` (or a subclass) for an unknown session. The API returns 404 `session_not_found`.
+- `backend.records.consent.require_scope(db, participant_id, scope)` with scope `"record"` before an upload is stored and `"process"` before any processing (person detection, pose). It raises `ConsentBlocked`, carrying `missing_scope`, `message` and `reason` (`participant_not_found`, `withdrawn`, `not_adult`, `no_consent`, `scope_not_ticked`). The API returns **403** with `{"detail": {"code": "consent_scope_missing", "message", "missing_scope", "reason"}}`; the message names the missing scope (check 1.3).
+- Until `backend.records` exists, Area A's gate fails closed: gated calls return 503 `consent_records_unavailable`.
 
 Area B calls Area A:
 
@@ -34,7 +36,7 @@ All paths are under `/api`. Errors use one shape:
 {"detail": {"code": "unsupported_codec", "message": "Plain-language reason.", "retry_possible": true}}
 ```
 
-Consent blocks return 403 with `code: "consent_scope_missing"` and `missing_scope`.
+Consent blocks return 403 as described in section 2.
 
 | Method and path | Purpose | Gate | Spec checks |
 |---|---|---|---|
@@ -66,7 +68,7 @@ Consent blocks return 403 with `code: "consent_scope_missing"` and `missing_scop
     {
       "recording_id": null,
       "original_filename": "broken.mov",
-      "upload": {"state": "failed", "reason": "The file could not be read as video.", "retry_possible": true},
+      "upload": {"state": "failed", "code": "unreadable_file", "reason": "The file could not be read as video. Check the file and try again.", "retry_possible": true},
       "review_possible": "no",
       "relationship": "unknown"
     }
@@ -76,6 +78,8 @@ Consent blocks return 403 with `code: "consent_scope_missing"` and `missing_scop
 ```
 
 `upload.state` (received or failed) and `review_possible` (not_assessed, yes, no) are separate fields so the screen can show "Upload received" and "What can be reviewed" as two facts (4.5). A received upload starts as `not_assessed`.
+
+A file is received only if it is stored, hashed and at least one video frame decodes. Otherwise it fails with a `code` (`unreadable_file`, `no_video_stream`, `unsupported_codec`, `no_frames`, `upload_failed`), a plain `reason` and `retry_possible: true`, and nothing of it is kept: no stored bytes and no recording row (4.4). One failed file does not stop the others in the same upload.
 
 ### 3.2 Recording (`GET /recordings/{id}`)
 
@@ -113,7 +117,7 @@ Consent blocks return 403 with `code: "consent_scope_missing"` and `missing_scop
   "level_reached": "not_assessed",
   "level_reason": null,
   "spatial_status": "not required for this output",
-  "timing_status": "unavailable",
+  "timing_status": "provided but unverified",
   "latest_pose_run_id": null
 }
 ```
@@ -121,7 +125,7 @@ Consent blocks return 403 with `code: "consent_scope_missing"` and `missing_scop
 Rules:
 - Any metadata value that could not be read is the string `"unknown"`, never 0, null or a default (4.3).
 - `level_reached` is `not_assessed`, `basic` or `stored_only`, with `level_reason` in plain words when it is `stored_only` (5.1, 6.1). Enhanced and Research never appear.
-- `spatial_status` and `timing_status` use the six labels of check 6.2.
+- `spatial_status` and `timing_status` use the six labels of check 6.2. Spatial is `not required for this output` (Basic review makes no spatial measurement). Timing is `provided but unverified` when the container gives presentation timestamps (nothing has checked them against a reference) and `unavailable` when it gives none.
 - `quality` (filled in PR 3) lists: decodable, subject detected, share of frames with the subject detected, per-region share of frames seen / inferred / unavailable, resolution and frame rate as read, and every cut-off used, each named and labelled `engineering_default: true, validated_threshold: false` (6.4). There is no overall pass/fail field (6.3).
 
 ### 3.3 Pose run (`GET /pose-runs/{id}`, also `GET /recordings/{id}/progress`)
