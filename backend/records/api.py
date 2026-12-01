@@ -82,7 +82,7 @@ def _participant_out(p: Participant) -> dict:
 def _get_participant(db: Session, participant_id: str) -> Participant:
     p = db.get(Participant, participant_id)
     if p is None:
-        raise HTTPException(404, copy.BLOCK_NO_PARTICIPANT)
+        raise HTTPException(404, {"code": "participant_not_found", "message": copy.BLOCK_NO_PARTICIPANT})
     return p
 
 
@@ -101,7 +101,7 @@ def create_participant(body: ParticipantIn, db: Session = Depends(get_db), user:
         db.flush()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, copy.PSEUDONYM_TAKEN)
+        raise HTTPException(409, {"code": "pseudonym_taken", "message": copy.PSEUDONYM_TAKEN})
     audit.record(db, actor=user, action="participant_created", entity_type="participant",
                  entity_id=p.id, participant_id=p.id)
     db.commit()
@@ -148,9 +148,9 @@ def assert_consent(
             basis_note=body.basis_note,
         )
     except consent.AdultNotAttested as exc:
-        raise HTTPException(422, {"reason": "not_adult", "message": exc.message})
+        raise HTTPException(422, {"code": "not_adult", "message": exc.message})
     except consent.ConsentBlocked as exc:
-        raise HTTPException(409, {"reason": exc.reason, "message": exc.message})
+        raise HTTPException(409, {"code": exc.reason, "message": exc.message})
     return {
         "participant": _participant_out(p),
         "withdrawal_code": saved.code,
@@ -205,7 +205,7 @@ def create_session(body: SessionIn, db: Session = Depends(get_db), user: str = D
     p = _get_participant(db, body.participant_id)
     blocked = consent.check_scope(p, "record")
     if blocked is not None and blocked.reason == "withdrawn":
-        raise HTTPException(409, {"reason": blocked.reason, "message": blocked.message})
+        raise HTTPException(409, {"code": blocked.reason, "message": blocked.message})
     try:
         s = sessions.create_session(
             db,
@@ -218,7 +218,7 @@ def create_session(body: SessionIn, db: Session = Depends(get_db), user: str = D
             stated_aim=body.stated_aim,
         )
     except sessions.SessionInvalid as exc:
-        raise HTTPException(422, {"reason": "invalid_session", "message": exc.message})
+        raise HTTPException(422, {"code": "invalid_session", "message": exc.message})
     return _session_out(s)
 
 
@@ -226,7 +226,7 @@ def create_session(body: SessionIn, db: Session = Depends(get_db), user: str = D
 def get_session(session_id: str, db: Session = Depends(get_db)):
     s = db.get(RecordingSession, session_id)
     if s is None:
-        raise HTTPException(404, copy.SESSION_NOT_FOUND)
+        raise HTTPException(404, {"code": "session_not_found", "message": copy.SESSION_NOT_FOUND})
     return _session_out(s)
 
 
@@ -247,7 +247,7 @@ class WithdrawIn(Strict):
 def withdraw(body: WithdrawIn, db: Session = Depends(get_db)):
     result = withdrawal.withdraw_by_code(db, body.code)
     if result is None:
-        raise HTTPException(404, {"reason": "code_not_recognised", "message": copy.CODE_NOT_RECOGNISED})
+        raise HTTPException(404, {"code": "code_not_recognised", "message": copy.CODE_NOT_RECOGNISED})
     return {
         "deleted": result.completed,
         "message": copy.WITHDRAWAL_DONE if result.completed else copy.WITHDRAWAL_PENDING,
@@ -279,10 +279,10 @@ def get_settings(db: Session = Depends(get_db)):
 @router.put("/settings/{key}")
 def put_setting(key: str, body: SettingIn, db: Session = Depends(get_db), user: str = Depends(current_user)):
     if key not in settings.KNOWN:
-        raise HTTPException(404)
+        raise HTTPException(404, {"code": "unknown_setting", "message": copy.UNKNOWN_SETTING})
     if key == "retention_days" and body.value is not None:
         if not body.value.isdigit() or int(body.value) < 1:
-            raise HTTPException(422, {"reason": "invalid_setting", "message": copy.RETENTION_DAYS_INVALID})
+            raise HTTPException(422, {"code": "invalid_setting", "message": copy.RETENTION_DAYS_INVALID})
     settings.put(db, key, body.value, user)
     return {"key": key, "value": settings.get(db, key)}
 

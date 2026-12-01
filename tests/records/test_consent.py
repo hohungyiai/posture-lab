@@ -45,7 +45,7 @@ def test_consent_blocked_unless_attested_adult(client, db, answer):
     r = give_consent(client, p["id"], adult=answer)
     assert r.status_code == 422
     detail = r.json()["detail"]
-    assert detail["reason"] == "not_adult"
+    assert detail["code"] == "not_adult"
     assert "18 or over" in detail["message"]
     assert db.query(ConsentRecord).count() == 0
     after = client.get(f"/api/participants/{p['id']}").json()

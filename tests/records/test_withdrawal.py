@@ -110,7 +110,7 @@ def test_handler_failure_leaves_withdrawn_and_pending(client, db):
 def test_unknown_code(client):
     r = client.post("/api/withdraw", json={"code": "AAAA-BBBB-CCCC-DDDD"})
     assert r.status_code == 404
-    assert r.json()["detail"]["reason"] == "code_not_recognised"
+    assert r.json()["detail"]["code"] == "code_not_recognised"
 
 
 def test_code_stops_working_after_deletion(client):

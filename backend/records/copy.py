@@ -57,6 +57,7 @@ LEVEL_REASON_ABOVE_BASIC = {
     ),
 }
 
+UNKNOWN_SETTING = "There is no such setting."
 SESSION_NOT_FOUND = "Session not found."
 PSEUDONYM_TAKEN = "That pseudonymous ID is already in use."
 CODE_NOT_RECOGNISED = (
