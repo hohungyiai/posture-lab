@@ -17,6 +17,7 @@ class Settings:
     models_dir: Path
     database_url: str
     user: str
+    max_upload_bytes: int
 
 
 def get_settings() -> Settings:
@@ -26,8 +27,14 @@ def get_settings() -> Settings:
         "POSTURE_LAB_DATABASE_URL", f"sqlite:///{data_dir / 'posture_lab.sqlite3'}"
     )
     user = os.environ.get("POSTURE_LAB_USER", "").strip() or "unknown"
+    # Engineering default (4 GiB per file), set with POSTURE_LAB_MAX_UPLOAD_BYTES.
+    max_upload_bytes = int(os.environ.get("POSTURE_LAB_MAX_UPLOAD_BYTES", str(4 * 1024**3)))
     return Settings(
-        data_dir=data_dir, models_dir=models_dir, database_url=database_url, user=user
+        data_dir=data_dir,
+        models_dir=models_dir,
+        database_url=database_url,
+        user=user,
+        max_upload_bytes=max_upload_bytes,
     )
 
 
