@@ -160,7 +160,7 @@ No comparability rules exist yet (archive gap G11), so Prototype 1 implements th
 
 ### Stage 11 — Session overview (Area B)
 
-- **11.1** The overview lists every recording with its level reached, processing status, failures with reasons, and observations.
+- **11.1** The overview lists every recording with its level reached, processing status, failures with reasons, and observations. "Every recording" means every stored recording; an upload that failed is not stored, so it is reported in the upload result and not listed here (owner decision, 2026-12-01).
 - **11.2** Failed, inferred, unavailable and restricted items are listed alongside available ones, never hidden or collapsed into a count only.
 - **11.3** Missing values are shown as missing. No zero, blank-as-zero, or average fills a gap.
 - **11.4** The overview contains no summary score, grade, traffic light or ranking.
