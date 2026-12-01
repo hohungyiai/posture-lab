@@ -154,7 +154,7 @@ function ObservationBox({ label, o }: { label: string; o: Observation }) {
       </h2>
       {file?.is_example && <p className="example-banner">{file.example_notice ?? "Example data, not a result"}</p>}
       {imageFailed && <p className="muted" data-testid={`no-image-${label}`}>The frame image could not be shown. The skeleton is drawn on a blank frame.</p>}
-      <div className="frame-wrap" style={imageFailed ? { aspectRatio: `${w} / ${h}`, width: "100%", background: "#222" } : undefined}>
+      <div className="frame-wrap" style={imageFailed ? { aspectRatio: `${w} / ${h}`, background: "#222" } : undefined}>
         {!imageFailed && (
           <img src={media.frameUrl(o.recording_id, o.frame_start)} alt={`Frame ${o.frame_start} of the original video`} onError={() => setImageFailed(true)} />
         )}

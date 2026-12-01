@@ -108,6 +108,7 @@ main:has(.review) { max-width: 72rem; }
 .side-by-side { display: grid; gap: 1rem; grid-template-columns: 1fr; }
 @media (min-width: 60rem) { .side-by-side { grid-template-columns: 1fr 1fr; } }
 .obs-box { border: 1px solid var(--line); padding: 0.75rem; margin: 0; }
+.obs-box .frame-wrap { width: 100%; }
 .obs-box h2 { font-size: 1.1rem; margin-top: 0; }
 .restricted { font-style: italic; }
 .sticky-bar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 0.5rem 0; }
