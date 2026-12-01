@@ -18,6 +18,7 @@ from backend.records import consent
 from backend.records.models import (
     AuditEvent,
     ConsentRecord,
+    ExportRecord,
     LandmarkCorrection,
     Observation,
     Participant,
@@ -99,6 +100,7 @@ def _delete(db: Session, participant: Participant) -> WithdrawalResult:
 
         _delete_comparisons(db, pid, session_ids)
         if session_ids:
+            db.execute(delete(ExportRecord).where(ExportRecord.session_id.in_(session_ids)))
             db.execute(delete(Observation).where(Observation.session_id.in_(session_ids)))
             db.execute(delete(LandmarkCorrection).where(LandmarkCorrection.session_id.in_(session_ids)))
         db.execute(delete(AuditEvent).where(AuditEvent.participant_id == pid))

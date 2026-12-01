@@ -279,3 +279,17 @@ class Comparison(Base):
         CheckConstraint("comparability = 'not_established'", name="ck_comparison_not_established"),
         CheckConstraint("observation_a_id <> observation_b_id", name="ck_comparison_two_observations"),
     )
+
+
+class ExportRecord(Base):
+    """One export of a session record (spec stage 12). The file itself is not kept."""
+
+    __tablename__ = "exports"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id"), index=True)
+    include_originals: Mapped[bool] = mapped_column(Boolean, default=False)
+    record_sha256: Mapped[str] = mapped_column(String(64))
+    files: Mapped[list] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.records.comparisons import device_comparison
 from backend.records.pose_source import PoseRunRef, get_pose_lookup, get_recording_facts
 from tests.records.conftest import give_consent, make_participant, make_session
 
@@ -99,3 +100,13 @@ def test_one_observation_names_its_athlete(client, two):
     o = client.get(f"/api/observations/{two['a']}").json()
     assert o["participant_id"] == two["pid"]
     assert client.get("/api/observations/nope").status_code == 404
+
+
+def test_device_with_one_part_unknown_is_never_the_same():
+    def f(make, model):
+        return {"device_make": make, "device_model": model}
+
+    assert device_comparison(f("Apple", "unknown"), f("Apple", "unknown")) == "unknown"
+    assert device_comparison(f("Apple", "unknown"), f("Acme", "unknown")) == "differs"
+    assert device_comparison(f("Apple", "X"), f("Apple", "X")) == "same"
+    assert device_comparison(f("unknown", "X"), f("Apple", "X")) == "unknown"

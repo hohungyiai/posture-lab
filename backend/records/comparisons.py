@@ -37,6 +37,16 @@ def _same(a: Any, b: Any) -> str:
     return "same" if a == b else "differs"
 
 
+def device_comparison(fa: dict[str, Any], fb: dict[str, Any]) -> str:
+    """Different known makers (or models) differ. Anything unknown on either side is never "same" (N8)."""
+    parts = [(fa["device_make"], fb["device_make"]), (fa["device_model"], fb["device_model"])]
+    if any(x != UNKNOWN and y != UNKNOWN and x != y for x, y in parts):
+        return "differs"
+    if any(UNKNOWN in pair for pair in parts):
+        return "unknown"
+    return "same"
+
+
 def _row(aspect: str, a: Any, b: Any) -> dict[str, Any]:
     return {"aspect": aspect, "a": a, "b": b, "comparison": _same(a, b)}
 
@@ -79,13 +89,17 @@ def differences(
     def device(f: dict[str, Any]) -> str:
         if f["device_make"] == UNKNOWN and f["device_model"] == UNKNOWN:
             return UNKNOWN
+        if f["device_model"] == UNKNOWN:
+            return f"{f['device_make']}, model unknown"
+        if f["device_make"] == UNKNOWN:
+            return f"maker unknown, {f['device_model']}"
         return f"{f['device_make']} {f['device_model']}"
 
     return [
         _row("Recording", fa["original_filename"] + f" ({a.recording_id})", fb["original_filename"] + f" ({b.recording_id})"),
         _row("Session", a.session_id, b.session_id),
         _row("Session date", date(sa), date(sb)),
-        _row("Device", device(fa), device(fb)),
+        {"aspect": "Device", "a": device(fa), "b": device(fb), "comparison": device_comparison(fa, fb)},
         _row("Resolution as read", va["resolution"], vb["resolution"]),
         _row("Nominal frame rate as read", va["nominal_frame_rate"], vb["nominal_frame_rate"]),
         _row("Pose model version", va["model_version"], vb["model_version"]),

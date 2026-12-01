@@ -78,6 +78,23 @@ Comparisons read Area A's recording metadata (`device_make`, `device_model`, `or
 | GET | `/api/comparisons/{id}`, `/api/participants/{id}/comparisons` | record | |
 | GET | `/api/observations/{id}`, `/api/participants/{id}/observations` | record | Used to choose the second observation from any session of the athlete. |
 
-The differences listed are recording, session, session date, device, resolution and nominal frame rate as read, pose model version, viewpoint (always unknown in Prototype 1) and frames. Each is marked same, differs or unknown. No numeric difference between poses is computed (10.3). Withdrawal deletes comparisons before observations.
+The differences listed are recording, session, session date, device, resolution and nominal frame rate as read, pose model version, viewpoint (always unknown in Prototype 1) and frames. Each is marked same, differs or unknown. A device with only its maker or model known reads "Apple, model unknown"; it is never marked same against another, and differs only when a known part differs. No numeric difference between poses is computed (10.3). Withdrawal deletes comparisons before observations.
 
-The compare page shows each start frame through Area A's `GET /api/recordings/{id}/frames/{frame_index}`, which is gated on **process**, while comparison reads are gated on **record**. With record but not process covered, the comparison still opens and each box says the frame image could not be shown; the skeleton, region status and what-differs table stay.
+The compare page shows each start frame through Area A's `GET /api/recordings/{id}/frames/{frame_index}`, which is gated on **process**, while comparison reads are gated on **record**. With record but not process covered, the comparison still opens and each box says the frame image could not be shown and that frame images need the process scope; the skeleton, region status and what-differs table stay.
+
+## 9. Export (stage 12, Area B reads Area A's files)
+Export reads each recording in the session through `backend.records.export.area_a_session_media`, which imports Area A's `Recording`, `recording_view`, `PoseRun`, `run_view`, `original_path` and `pose_path`. Area A changing any of those names breaks export; `tests/records/test_review_area_a.py::test_export_through_area_a_tables` runs it against Area A's real tables.
+
+| Method | Path | Gate | Notes |
+|---|---|---|---|
+| POST | `/api/sessions/{id}/export` | export | Body `{include_originals: false}`. Returns `application/zip` as an attachment. Logs an `exports` row and an audit event. |
+| GET | `/api/sessions/{id}/exports` | record | Earlier exports: who, when, with or without originals, the record's SHA-256 and the file list. |
+
+The zip holds:
+- `session_record.json`: header ("Basic descriptive record. Not a validated measurement."), participant pseudonym, consent basis with `athlete_confirmed: false`, retention, session, units (estimated 3D has `validated: false`), how missing values are written, every recording with its pose runs, observations and moved points (each with `traces_to` the pose file, its SHA-256, the frames and the run's provenance), comparisons and the SHA-256 of every source file.
+- `pose/<pose_run_id>.json`: Area A's pose files, copied byte for byte, so the hashes in the record match (12.7). A run without a pose file is listed with a note, not left out.
+- `originals/<recording_id>_<name>`: only when `include_originals` is true, because originals may show other people (12.5). Stored without compression. A chosen original whose file cannot be found is not skipped silently: the recording gets an `original_note` and its id is listed in `header.originals_missing` (N8).
+
+The zip is written to a temporary file, with originals hashed and copied from disk in 1 MiB pieces, and streamed back; the file is deleted once sent. Only the record and the pose files are held in memory, so a 4 GiB original does not need 4 GiB of memory.
+
+Withdrawal deletes the `exports` log rows with the rest of the athlete's records. Zips already downloaded are outside the app; what happens to them is still an open question for the owner.
