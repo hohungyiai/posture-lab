@@ -6,6 +6,7 @@ chosen subject are never stored.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -87,15 +88,41 @@ class MediaPipePeopleDetector:
         self._landmarker.close()
 
 
-_detector: PeopleDetector | None = None
+
+class SerialisedDetector:
+    """Lets only one thread at a time call the wrapped detector.
+
+    FastAPI runs sync endpoints in a thread pool, and one MediaPipe landmarker is
+    shared by the whole process. MediaPipe does not document concurrent calls as
+    safe, and the subject choice stores the box at a chosen index, so calls are
+    serialised.
+    """
+
+    def __init__(self, inner: PeopleDetector):
+        self._inner = inner
+        self._lock = threading.Lock()
+        self.name = inner.name
+
+    def detect(self, rgb: np.ndarray) -> list[PersonBox]:
+        with self._lock:
+            return self._inner.detect(rgb)
+
+
+_detector: SerialisedDetector | None = None
+_detector_lock = threading.Lock()
+
+
+def _load_mediapipe_detector() -> PeopleDetector:
+    from backend.config import get_settings
+    from backend.pose.models import POSE_LANDMARKER_FULL, verify_model
+
+    return MediaPipePeopleDetector(verify_model(POSE_LANDMARKER_FULL, get_settings().models_dir))
 
 
 def get_people_detector() -> PeopleDetector:
-    """FastAPI dependency. Loads the hash-checked model once. Tests override it."""
+    """FastAPI dependency. Loads the hash-checked model once, behind a lock. Tests override it."""
     global _detector
-    if _detector is None:
-        from backend.config import get_settings
-        from backend.pose.models import POSE_LANDMARKER_FULL, verify_model
-
-        _detector = MediaPipePeopleDetector(verify_model(POSE_LANDMARKER_FULL, get_settings().models_dir))
-    return _detector
+    with _detector_lock:
+        if _detector is None:
+            _detector = SerialisedDetector(_load_mediapipe_detector())
+        return _detector
