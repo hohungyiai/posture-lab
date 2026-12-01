@@ -32,6 +32,25 @@ Rule: this table lists direct dependencies (those named in `pyproject.toml`). Th
 | httpx | 0.28.1 | BSD-3-Clause | PyPI | Area A PR 1 |
 | jsonschema | 4.24.0 | MIT | PyPI | Area A PR 1 |
 
+## Frontend dependencies (`frontend/package.json`)
+
+Same rule as above: direct dependencies only; the full tree is in `frontend/package-lock.json`.
+
+| Name | Version | Licence | Source | Added in | Notes |
+|---|---|---|---|---|---|
+| react | 18.3.1 | MIT | npm | Area B PR 2 | UI |
+| react-dom | 18.3.1 | MIT | npm | Area B PR 2 | UI |
+| react-router-dom | 6.30.6 | MIT | npm | Area B PR 2 | Screens and the withdrawal page route |
+| vite | 5.4.21 (dev) | MIT | npm | Area B PR 2 | Dev server and build |
+| @vitejs/plugin-react | 4.3.4 (dev) | MIT | npm | Area B PR 2 | |
+| typescript | 5.6.3 (dev) | Apache-2.0 | npm | Area B PR 2 | |
+| vitest | 2.1.9 (dev) | MIT | npm | Area B PR 2 | Screen tests |
+| jsdom | 25.0.1 (dev) | MIT | npm | Area B PR 2 | Test DOM |
+| @testing-library/react | 16.1.0 (dev) | MIT | npm | Area B PR 2 | |
+| @testing-library/user-event | 14.5.2 (dev) | MIT | npm | Area B PR 2 | |
+| @testing-library/jest-dom | 6.6.3 (dev) | MIT | npm | Area B PR 2 | |
+| @types/react, @types/react-dom | 18.3.12, 18.3.1 (dev) | MIT | npm | Area B PR 2 | |
+
 ## Model files
 
 Weights are never committed. `scripts/fetch_models.py` downloads each file and discards it unless its SHA-256 matches the value here and in `backend/pose/models.py`.

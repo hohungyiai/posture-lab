@@ -8,6 +8,10 @@ templates added later must be added to SCAN_TARGETS.
 A hit is either fixed, or listed in ALLOWED_PHRASES with the reason. Allowed
 phrases are removed from the text before the banned terms are searched, so
 "raw model score" is fine but "score" on its own is not.
+
+Convention that follows from the N3 patterns: shares (for example check 6.4,
+frames with the subject detected) are shown as counts, "312 of 372 frames",
+never as a percentage, and positions are never given in pixels in UI text.
 """
 from __future__ import annotations
 
@@ -31,7 +35,8 @@ BANNED: dict[str, list[str]] = {
     ],
     "N3 accuracy figures": [
         r"accura\w*", r"precise\w*", r"precision", r"lab-grade", r"clinical-grade", r"millimet\w*",
-        r"validated", r"certified", r"\d+(?:\.\d+)?\s?(?:mm|cm|°|deg\w*)",
+        r"validated", r"certified", r"\d+(?:\.\d+)?\s?(?:mm|cm|°|deg\w*|px|pixels?)",
+        r"\d+(?:\.\d+)?\s?%",
     ],
     "N4 small changes": [r"subtle", r"minute changes?", r"small changes?", r"drift", r"sway", r"fatigue\w*"],
     "N5 judgemental differences": [
