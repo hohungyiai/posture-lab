@@ -78,5 +78,11 @@ def create_app(*, create_tables: bool = True) -> FastAPI:
     from backend.media import withdrawal
 
     withdrawal.register()
+
+    if create_tables:
+        # Runs left "running" by a stopped server are marked failed; queued ones resume.
+        from backend.pose.jobs import get_job_queue
+
+        get_job_queue().recover()
     return app
 

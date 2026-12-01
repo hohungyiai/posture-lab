@@ -166,7 +166,11 @@ Rules:
 }
 ```
 
-- `frames_done` counts frames actually processed (7.1). If the total is not known in advance, `frames_total` is `"unknown"` and the screen shows a count, not a bar.
+- `POST /recordings/{id}/process` returns 202 with the new run. It is refused with 409 and a plain message when: intake has not run (`intake_needed`), the level reached is not Basic, for example no person or a subject still to pick (`not_reviewable`), or a run is already queued or running (`already_processing`).
+- `state` is `queued`, `running`, `complete`, `failed` or `cancelled` (withdrawal). A run left `running` when the server stopped is marked `failed` with a reason at the next start; queued runs resume.
+- `pose_file_available` is true only for a `complete` run. `GET /pose-runs/{id}/pose` otherwise returns 409 `pose_file_not_available` with the run's failure reason.
+- With several people and a coach-selected subject, the subject is followed from frame to frame by the nearest box centre to the previous frame's subject. This is an engineering rule, recorded in `provenance.parameters.subject_association`. `people_detected` per frame is a count only.
+- - `frames_done` counts frames actually processed (7.1). If the total is not known in advance, `frames_total` is `"unknown"` and the screen shows a count, not a bar.
 - A failed run never hides the original or earlier runs (7.2). A failed estimated 3D stage leaves 2D available (7.3).
 
 ## 4. Status vocabulary used across both areas
