@@ -1,0 +1,115 @@
+"""Every user-facing sentence Area B's backend returns.
+
+Kept in one place so tests/test_copy_rules.py can check them against
+docs/spec/NEVER_CLAIM.md.
+"""
+
+CONSENT_STATUS_ACTIVE = "Asserted by coach, not yet confirmed by athlete"
+CONSENT_STATUS_NONE = "No consent asserted yet"
+CONSENT_STATUS_WITHDRAWN = "Withdrawn by athlete"
+CONSENT_STATUS_DELETION_PENDING = "Withdrawn by athlete. Deletion of their data has not finished."
+CONSENT_STATUS_NOT_ADULT = (
+    "Blocked: the athlete has not been confirmed as 18 or over, so coach-asserted consent "
+    "cannot be saved"
+)
+
+ADULT_QUESTION = "Is the athlete 18 or over?"
+ADULT_BLOCKED = (
+    "Consent was not saved. Coach-asserted consent is only allowed for athletes confirmed as "
+    "18 or over, and the answer given was \"{answer}\". The profile is kept, and processing "
+    "stays blocked for this athlete."
+)
+
+SCOPE_LABELS = {
+    "record": "store recordings",
+    "process": "run pose tracking",
+    "retain": "keep data after the session",
+    "export": "export the session record",
+}
+
+BLOCK_NO_PARTICIPANT = "This athlete profile was not found."
+BLOCK_WITHDRAWN = "The athlete has withdrawn. Nothing more can be stored, processed, reviewed or exported."
+BLOCK_NOT_ADULT = (
+    "Blocked: the athlete has not been confirmed as 18 or over, so coach-asserted consent "
+    "does not cover this."
+)
+BLOCK_NO_CONSENT = "Blocked: no consent has been asserted for this athlete, so \"{scope}\" is not covered."
+BLOCK_MISSING_SCOPE = (
+    "Blocked: the consent asserted for this athlete does not include \"{scope}\" ({label})."
+)
+
+SESSION_DATE_REQUIRED = "A date is needed when the date source is \"{source}\". Choose \"unknown\" if the date is not known."
+SESSION_DATE_NOT_ALLOWED = "The date source is \"unknown\", so no date is stored."
+GUIDED_CAPTURE_UNAVAILABLE = "Guided capture is not available yet. Only existing footage can be used."
+AIM_HELP = (
+    "The aim is a goal. The evidence check decides which level each recording reaches."
+)
+
+LEVEL_REASON_ABOVE_BASIC = {
+    "enhanced": (
+        "Enhanced needs documented relationships between recordings. In this prototype "
+        "every relationship is marked unknown, so the most a recording can reach is Basic."
+    ),
+    "research": (
+        "Research needs independently checked spatial and timing references and the "
+        "athlete's own consent. This prototype has neither, so the most a recording can "
+        "reach is Basic."
+    ),
+}
+
+SESSION_NOT_FOUND = "Session not found."
+PSEUDONYM_TAKEN = "That pseudonymous ID is already in use."
+CODE_NOT_RECOGNISED = (
+    "That code was not recognised. Check it against your notice. If your data was already "
+    "deleted, the code no longer works."
+)
+WITHDRAWAL_DONE = (
+    "Your withdrawal is recorded. Your recordings, the data made from them and the coach's "
+    "notes about them have been deleted. A record that a withdrawal happened, and when, is "
+    "kept without your ID."
+)
+WITHDRAWAL_PENDING = (
+    "Your withdrawal is recorded and nothing more will be done with your data. Deleting it "
+    "did not finish, and the coach's home screen now shows it as waiting to be deleted."
+)
+
+RETENTION_NOT_SET = (
+    "No retention period is set. Choose one in settings. There is no built-in default."
+)
+RETENTION_PAST = "Stored longer than the retention period ({days} days) set in settings."
+RETENTION_NO_RETAIN_SCOPE = (
+    "The consent asserted for this athlete does not include keeping data after the session."
+)
+RETENTION_DAYS_INVALID = "Enter a whole number of days, 1 or more."
+DELETION_PENDING_FLAG = "An athlete withdrew and deleting their data has not finished."
+
+NOTICE_TEMPLATE = """\
+Posture Lab: what is held about you and how to withdraw
+
+Your coach has recorded consent on your behalf. You have not confirmed it yourself.
+
+Your ID in Posture Lab: {pseudonym}
+Recorded by: {asserted_by}, on {asserted_on}
+Basis your coach gave: {basis_note}
+
+Your coach says you agreed to the following:
+{scope_lines}
+
+What Posture Lab holds: video your coach uploads, 2D and estimated 3D skeletons
+made from that video, and your coach's notes about it. Posture Lab only
+describes visible posture.
+
+How to withdraw, without asking your coach:
+  1. Go to the withdrawal page: {withdrawal_page}
+  2. Enter this code: {code}
+
+Withdrawing stops all processing and deletes your recordings, the data made from
+them and the notes about them. Copies your coach already exported are not
+deleted by this.
+
+Keep this notice. The code is shown only once.
+"""
+NOTICE_SCOPE_YES = "  [x] {label}"
+NOTICE_SCOPE_NO = "  [ ] {label} (not agreed)"
+NOTICE_BASIS_NONE = "none given"
+NOTICE_PAGE_NOT_SET = "(the address has not been set; ask for it when you receive this notice)"

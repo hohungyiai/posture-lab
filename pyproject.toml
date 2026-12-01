@@ -1,0 +1,21 @@
+# Interim project file from Area B's first pull request, so its tests run on their own.
+# Area A's repo skeleton owns this file; on a merge conflict Area A's version wins,
+# keeping the dependencies listed here (docs/contracts/AREA_A_B_INTERFACE.md, point 1).
+[project]
+name = "posture-lab"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "sqlalchemy>=2.0",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
